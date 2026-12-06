@@ -38,7 +38,7 @@ npm run dev                  # http://localhost:3000
 | `DATABASE_URL_UNPOOLED` | Neon direct connection (migrations, seed) |
 | `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL` | Neon Auth endpoints |
 | `NEON_AUTH_COOKIE_SECRET` | 32+ random characters (`openssl rand -base64 32`) |
-| `NEXT_PUBLIC_APP_URL` | App origin, `http://localhost:3000` locally |
+| `NEXT_PUBLIC_APP_URL` | Optional fallback origin. OAuth redirects use the request host |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional. Your own Google OAuth client, for Gmail sending |
 | `CRON_SECRET` | Optional. Bearer secret for `/api/cron/send-queue` |
 

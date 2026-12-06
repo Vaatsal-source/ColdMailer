@@ -15,14 +15,28 @@ const need = (name: string) => {
   return v;
 };
 
-export const appUrl = () => (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
-export const redirectUri = () => `${appUrl()}/api/gmail/callback`;
+/**
+ * The origin the user is actually on, taken from the request. Deriving it (instead of a
+ * hard-coded env var) means the OAuth redirect always matches the real host, so a stale or
+ * mistyped URL setting can't break Gmail sign-in. Google still validates the redirect URI
+ * against the list registered in the console, so a spoofed Host header gains nothing.
+ */
+export function originFrom(req: Request): string {
+  const h = req.headers;
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  if (!host) return (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
+  const proto = h.get("x-forwarded-proto")?.split(",")[0] ?? (local ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
+export const redirectUri = (origin: string) => `${origin}/api/gmail/callback`;
 export const googleConfigured = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 
-export function authUrl(state: string): string {
+export function authUrl(state: string, origin: string): string {
   const params = new URLSearchParams({
     client_id: need("GOOGLE_CLIENT_ID"),
-    redirect_uri: redirectUri(),
+    redirect_uri: redirectUri(origin),
     response_type: "code",
     scope: SCOPES.join(" "),
     state,
@@ -45,7 +59,7 @@ async function tokenRequest(body: Record<string, string>): Promise<TokenResponse
   return json;
 }
 
-export const exchangeCode = (code: string) => tokenRequest({ grant_type: "authorization_code", code, redirect_uri: redirectUri() });
+export const exchangeCode = (code: string, origin: string) => tokenRequest({ grant_type: "authorization_code", code, redirect_uri: redirectUri(origin) });
 
 export async function accessTokenFrom(refreshToken: string): Promise<string> {
   return (await tokenRequest({ grant_type: "refresh_token", refresh_token: refreshToken })).access_token;
