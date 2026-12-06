@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:dns": "node scripts/dev-dns.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

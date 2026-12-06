@@ -6,6 +6,9 @@ import { db, schema } from "@/lib/db";
 import type { ProfileFacts } from "@/lib/db/schema";
 import { extractFacts, profileToText } from "@/lib/profile/extract";
 
+// First request on a cold function downloads the ~23 MB MiniLM weights, so allow extra time.
+export const maxDuration = 60;
+
 const MAX_PDF_BYTES = 5 * 1024 * 1024;
 const MAX_ITEMS = 25;
 
