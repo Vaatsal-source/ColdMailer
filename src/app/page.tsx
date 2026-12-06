@@ -54,10 +54,7 @@ export default function Landing() {
             <SceneLoader />
           </div>
 
-          <div className="relative z-20 flex flex-1 items-center justify-between px-6 text-3xl md:px-24 md:text-5xl">
-            <span className="font-light">Cold</span>
-            <span className="font-light">start</span>
-          </div>
+          <div className="flex-1" aria-hidden />
 
           <div className="relative z-20 px-6 pb-4 text-center md:px-10">
             <h1 className="mx-auto max-w-3xl text-2xl font-light leading-snug md:text-4xl">
@@ -71,8 +68,6 @@ export default function Landing() {
           <footer className="relative z-20 flex items-end justify-between gap-4 px-6 pb-8 md:px-10">
             <p className="eyebrow hidden leading-relaxed md:block">
               Startups in India
-              <br />
-              Built for the Proofr assignment
             </p>
             <Link
               href="/app"
