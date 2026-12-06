@@ -1,0 +1,36 @@
+name: Send queue
+
+# Retries failed or delayed sends by calling the app's protected cron endpoint.
+# Needs two settings in the repository (Settings > Secrets and variables > Actions):
+#   secret   CRON_SECRET   the same value as the CRON_SECRET environment variable on the host
+#   variable APP_URL       the deployed origin, e.g. https://coldstart-rho-five.vercel.app
+# Until both exist the job does nothing, so the workflow is safe to merge before they are set.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: send-queue
+  cancel-in-progress: false
+
+jobs:
+  drain:
+    name: Drain the queue
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Call /api/cron/send-queue
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          if [ -z "$CRON_SECRET" ] || [ -z "$APP_URL" ]; then
+            echo "CRON_SECRET and/or APP_URL are not set; skipping."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "${APP_URL%/}/api/cron/send-queue"

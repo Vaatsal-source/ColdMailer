@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { auth } from "@/lib/auth/server";
 import { db, schema } from "@/lib/db";
+import { limited, RULES } from "@/lib/rate-limit";
 
 const bad = (error: string, status = 400) => Response.json({ error }, { status });
 const isStr = (v: unknown, max: number): v is string => typeof v === "string" && v.trim().length > 0 && v.length <= max;
@@ -11,6 +12,8 @@ export async function POST(req: Request) {
   const { data } = await auth.getSession();
   const userId = data?.user?.id;
   if (!userId) return bad("Unauthorized", 401);
+  const slowDown = await limited(req, RULES.draftSave, userId);
+  if (slowDown) return slowDown;
 
   const b = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!b || !isStr(b.personId, 64) || !isStr(b.subject, 200) || !isStr(b.body, 5000) || !isStr(b.template, 40)) {

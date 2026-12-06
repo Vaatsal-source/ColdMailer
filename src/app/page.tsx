@@ -161,7 +161,7 @@ export default function Landing() {
 
         <footer className="flex flex-col items-center justify-between gap-2 px-6 py-8 text-sm text-white/40 md:flex-row md:px-10">
           <Logo />
-          <p>Test sends only. No real founders are emailed.</p>
+          <p>Test sends only. No real founders are emailed. <Link href="/privacy" className="underline underline-offset-4 hover:text-white">Privacy</Link></p>
         </footer>
       </main>
     </SmoothScroll>

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
-import { applySuggestion, softLower, suggest, type Suggestion } from "@/lib/suggest/suggest";
+import { applySuggestion, draftEmail, suggestAll, type Context, type Suggestion } from "@/lib/suggest/suggest";
 import { Chip, PageHeader } from "@/components/app/ui";
 import type { MatchReason, ProfileFacts } from "@/lib/db/schema";
 
@@ -12,72 +12,49 @@ type Sender = { name: string; email: string; facts: ProfileFacts };
 const TEMPLATES = { short: "Short & direct", story: "Story-led", curious: "Curious question" } as const;
 type TemplateKey = keyof typeof TEMPLATES;
 
-/**
- * Templates interpolate ONLY the match reasons and the user's confirmed facts.
- * A draft therefore cannot claim anything that isn't in those lists, and the
- * same lists are shown beside the editor as "Facts used".
- */
-function draft(key: TemplateKey, p: Person, reasons: MatchReason[], s: Sender) {
-  const first = p.name.split(" ")[0];
-  const me = s.name.split(" ")[0];
-  const hook = reasons[0]?.label ?? null;
-  const edu = s.facts.education[0];
-  const skills = s.facts.skills.slice(0, 3);
-  const intro = edu ? `I'm ${me}, from ${edu}` : `I'm ${me}`;
-  const build = skills.length ? ` I work mostly with ${skills.join(", ")}.` : "";
-  const common = hook ? ` We have something in common: ${hook}.` : "";
-  const why = p.sector ? `what ${p.company} is building in ${softLower(p.sector)}` : `what ${p.company} is building`;
-
-  switch (key) {
-    case "story":
-      return {
-        subject: hook ? `${hook} → ${p.company}` : `Hello from ${me}`,
-        body: `Hi ${first},\n\n${intro}.${common}${build}\n\nWhat drew me to ${p.company} is ${why}. I'd love to learn how your team thinks about it, and where someone like me could be useful.\n\nWould you be open to a 15-minute chat?\n\nThanks,\n${me}`,
-      };
-    case "curious":
-      return {
-        subject: `A question about ${p.company}`,
-        body: `Hi ${first},\n\n${intro}.${common}\n\nQuick question: what is the hardest engineering problem at ${p.company} right now?${build}\n\nThanks for reading,\n${me}`,
-      };
-    default:
-      return {
-        subject: hook ? `${p.company} · ${hook}` : `Interested in ${p.company}`,
-        body: `Hi ${first},\n\n${intro}.${common} I admire ${why}.${build}\n\nMay I send a short note on how I could contribute?\n\n${me}`,
-      };
-  }
-}
-
 export default function EmailEditor({ person, reasons, sender, saved }: { person: Person; reasons: MatchReason[]; sender: Sender; saved: { template: string; subject: string; body: string } | null }) {
   const initialKey = (saved && saved.template in TEMPLATES ? saved.template : "short") as TemplateKey;
   const [template, setTemplate] = useState<TemplateKey>(initialKey);
-  const generated = useMemo(() => draft(template, person, reasons, sender), [template, person, reasons, sender]);
-  const [edits, setEdits] = useState<{ key: TemplateKey; subject: string; body: string } | null>(
-    saved ? { key: initialKey, subject: saved.subject, body: saved.body } : null,
+  const [variant, setVariant] = useState(0);
+  const [more, setMore] = useState(0);
+  // Everything a draft or suggestion may use: confirmed facts and match reasons, nothing else.
+  const ctx = useMemo<Context>(
+    () => ({
+      first: person.name.split(" ")[0],
+      me: sender.name.split(" ")[0],
+      company: person.company,
+      sector: person.sector || undefined,
+      education: sender.facts.education[0],
+      skills: sender.facts.skills,
+      reasons,
+    }),
+    [person, sender, reasons],
+  );
+  const generated = useMemo(() => draftEmail(template, ctx, variant), [template, ctx, variant]);
+  const editKey = `${template}:${variant}`;
+  const [edits, setEdits] = useState<{ key: string; subject: string; body: string } | null>(
+    saved ? { key: `${initialKey}:0`, subject: saved.subject, body: saved.body } : null,
   );
   const [state, setState] = useState<{ kind: "idle" | "saving" | "saved" | "sent" | "queued" | "error"; msg?: string; link?: string }>({ kind: "idle" });
 
-  // Switching template discards manual edits on purpose: edits belong to one template.
-  const current = edits?.key === template ? edits : { key: template, ...generated };
+  // Switching template or version discards manual edits on purpose: edits belong to one version.
+  const current = edits?.key === editKey ? edits : { key: editKey, ...generated };
   const update = (patch: Partial<{ subject: string; body: string }>) => {
     setState({ kind: "idle" });
     setEdits({ ...current, ...patch });
   };
 
-  const suggestions = useMemo(
-    () =>
-      suggest(current.body, {
-        first: person.name.split(" ")[0],
-        me: sender.name.split(" ")[0],
-        company: person.company,
-        sector: person.sector || undefined,
-        education: sender.facts.education[0],
-        skills: sender.facts.skills,
-        reasons,
-      }),
-    [current.body, person, sender, reasons],
-  );
+  const allSuggestions = useMemo(() => suggestAll(current.body, ctx), [current.body, ctx]);
+  const suggestions = useMemo(() => {
+    if (!allSuggestions.length) return [];
+    const start = more % allSuggestions.length;
+    return [...allSuggestions.slice(start), ...allSuggestions.slice(0, start)].slice(0, 3);
+  }, [allSuggestions, more]);
 
-  const accept = (s: Suggestion) => update({ body: applySuggestion(current.body, s) });
+  const accept = (s: Suggestion) => {
+    setMore(0);
+    update({ body: applySuggestion(current.body, s) });
+  };
 
   const factsUsed = [...reasons.map((r) => r.label), ...(sender.facts.education[0] ? [sender.facts.education[0]] : []), ...sender.facts.skills.slice(0, 3)];
 
@@ -120,6 +97,13 @@ export default function EmailEditor({ person, reasons, sender, saved }: { person
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={() => setVariant((v) => v + 1)}
+            className="mb-5 rounded-full border border-line px-4 py-1.5 text-xs text-white/60 transition hover:border-white/40 hover:text-white"
+          >
+            Try different wording
+          </button>
 
           <label className="eyebrow text-white/50" htmlFor="subject">Subject</label>
           <input id="subject" value={current.subject} onChange={(e) => update({ subject: e.target.value })}
@@ -147,6 +131,11 @@ export default function EmailEditor({ person, reasons, sender, saved }: { person
                       {s.text.replace("\n", " ")}
                     </button>
                   ))}
+                  {allSuggestions.length > 3 && (
+                    <button type="button" onClick={() => setMore((m) => m + 3)} className="rounded-xl px-3 py-1.5 text-xs text-white/50 underline underline-offset-4 hover:text-white">
+                      More options
+                    </button>
+                  )}
                 </div>
               </>
             ) : (

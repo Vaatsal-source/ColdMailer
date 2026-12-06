@@ -51,6 +51,7 @@ export default function SignInPage() {
         <button onClick={google} className="mb-4 w-full rounded-full bg-white py-3 font-medium text-black transition hover:scale-[1.02]">
           Continue with Google
         </button>
+        <p className="mb-4 text-center text-xs text-white/60">Google sign-in not loading? Use your email below instead.</p>
 
         <form onSubmit={submit} className="space-y-3">
           <input name="email" type="email" required placeholder="Email" autoComplete="email"
@@ -64,6 +65,8 @@ export default function SignInPage() {
         </form>
 
         {error && <p role="alert" className="mt-4 text-sm text-red-100">{error}</p>}
+
+        <p className="mt-4 text-xs text-white/50">By continuing you agree to our <Link href="/privacy" className="underline underline-offset-4">privacy policy</Link>.</p>
 
         <button onClick={() => setMode(mode === "in" ? "up" : "in")} className="mt-6 text-sm text-white/70 underline-offset-4 hover:underline">
           {mode === "in" ? "New here? Create an account" : "Have an account? Sign in"}

@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import DeleteDataButton from "@/components/app/DeleteDataButton";
 import GmailPanel from "@/components/app/GmailPanel";
+import StatusSelect from "@/components/app/StatusSelect";
 import { Avatar, PageHeader } from "@/components/app/ui";
 import { getOutreach, requireUser } from "@/lib/data";
 import { gmailStatus } from "@/lib/mail/send";
@@ -49,6 +51,8 @@ async function Tracker({ searchParams }: Pick<PageProps<"/app/outreach">, "searc
         ))}
       </div>
 
+      {rows.length > 0 && <p className="mb-3 text-xs text-white/40">After a send, set what happened next from the status menu: opened, replied or bounced.</p>}
+
       {rows.length === 0 ? (
         <div className="glass rounded-3xl p-10 text-center">
           <p className="mb-4 text-white/60">Nothing here yet. Draft an email and queue a test send to see it tracked.</p>
@@ -74,7 +78,13 @@ async function Tracker({ searchParams }: Pick<PageProps<"/app/outreach">, "searc
                       <span>{name}<span className="block text-xs text-white/50">{company}</span></span>
                     </Link>
                   </td>
-                  <td className="px-5 py-4"><span className={`rounded-full px-3 py-1 text-xs ${STATUS[o.status]}`}>{o.status}</span></td>
+                  <td className="px-5 py-4">
+                    {o.status === "sent" || o.status === "opened" || o.status === "replied" || o.status === "bounced" ? (
+                      <StatusSelect id={o.id} status={o.status} />
+                    ) : (
+                      <span className={`rounded-full px-3 py-1 text-xs ${STATUS[o.status]}`}>{o.status}</span>
+                    )}
+                  </td>
                   <td className="hidden px-5 py-4 text-white/55 md:table-cell">
                     {o.note}
                     {o.previewUrl && <> · <a href={o.previewUrl} target="_blank" rel="noopener noreferrer" className="text-glow underline underline-offset-4">Open preview</a></>}
@@ -86,6 +96,7 @@ async function Tracker({ searchParams }: Pick<PageProps<"/app/outreach">, "searc
           </table>
         </div>
       )}
+      <DeleteDataButton />
     </>
   );
 }

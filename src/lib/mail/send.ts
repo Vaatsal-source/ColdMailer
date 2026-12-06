@@ -119,7 +119,12 @@ async function deliver(job: Claimed) {
     const message = e instanceof Error ? e.message : "Unknown error";
     const permanent = e instanceof GmailAuthError || job.attempts >= MAX_ATTEMPTS;
     if (permanent) {
-      const note = e instanceof GmailAuthError ? `Gmail connection needs attention: reconnect Gmail. (${message})` : `Failed after ${job.attempts} attempts: ${message}`;
+      if (e instanceof GmailAuthError) {
+        // Tokens expire after 7 days in Google's testing mode, or the user revoked access.
+        // The stored token is dead, so remove it; the Outreach page then offers Connect Gmail.
+        await db.delete(gmailConnections).where(eq(gmailConnections.userId, job.user_id));
+      }
+      const note = e instanceof GmailAuthError ? `Gmail access expired or was revoked. Reconnect Gmail on the Outreach page, then send again. (${message})` : `Failed after ${job.attempts} attempts: ${message}`;
       await db.update(outreach).set({ status: "failed", note, updatedAt: new Date() }).where(eq(outreach.id, job.id));
       return { id: job.id, status: "failed" as const, previewUrl: null, transport: null };
     }

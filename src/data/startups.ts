@@ -1,13 +1,17 @@
 /**
- * Hand-curated seed: Indian startups worth working at, with their founders.
+ * Seed: Indian startups worth working at, with their founders.
  *
- * Rules for this file:
- *  - Company facts come from each company's public site and well-covered press.
- *  - A founder's `education` / `pastCompanies` is filled ONLY where widely
- *    documented. Unknown means empty — a wrong "we both went to X" is worse
- *    than no hook. Re-verify against a primary source before real outreach.
- *  - No email addresses are stored. Addresses are inferred at request time from
- *    name + domain and labelled unverified.
+ * How this was built (honestly): the list and the company descriptions were curated
+ * with AI assistance from public knowledge, not scraped. The founder facts that drive
+ * personalised hooks (`education`, `pastCompanies`) were then checked against public web
+ * sources on 2026-12-06: 24 of 27 claims confirmed, 1 corrected (Naga Bharath Daka,
+ * IIT Kharagpur -> IIT Bombay) and 2 removed as unsupported (Agnikul founders' IIT Madras;
+ * the company was incubated there, which is not the same as studying there).
+ *
+ * Rules: a fact is included only when a public source supports it. Unknown means empty,
+ * because a wrong "we both went to X" is worse than no hook. Re-verify against a primary
+ * source before any real outreach. No email addresses are stored; addresses are inferred
+ * at request time from name + domain and labelled unverified.
  */
 
 export type SeedFounder = {
@@ -30,7 +34,7 @@ export type SeedStartup = {
   founders: SeedFounder[];
 };
 
-export const SOURCE = "Company websites + public press (curated Dec 2026)";
+export const SOURCE = "AI-assisted curation from public information; founder education/past-employer facts checked against public web sources 2026-12-06";
 
 export const STARTUPS: SeedStartup[] = [
   // ── Fintech ────────────────────────────────────────────────────────────────
@@ -236,8 +240,9 @@ export const STARTUPS: SeedStartup[] = [
     whyWorkHere: "Launch-vehicle engineering with an IIT Madras research lineage.",
     tags: ["space", "hardware", "aerospace"],
     founders: [
-      { name: "Srinath Ravichandran", role: "Co-founder & CEO", education: ["IIT Madras"] },
-      { name: "Moin SPM", role: "Co-founder & COO", education: ["IIT Madras"] },
+      // Incubated at IIT Madras; no public source says either founder studied there.
+      { name: "Srinath Ravichandran", role: "Co-founder & CEO" },
+      { name: "Moin SPM", role: "Co-founder & COO" },
     ],
   },
   {
@@ -247,7 +252,7 @@ export const STARTUPS: SeedStartup[] = [
     tags: ["space", "hardware", "aerospace"],
     founders: [
       { name: "Pawan Kumar Chandana", role: "Co-founder & CEO", education: ["IIT Kharagpur"], pastCompanies: ["ISRO"] },
-      { name: "Naga Bharath Daka", role: "Co-founder & COO", education: ["IIT Kharagpur"], pastCompanies: ["ISRO"] },
+      { name: "Naga Bharath Daka", role: "Co-founder & COO", education: ["IIT Bombay"], pastCompanies: ["ISRO"] },
     ],
   },
   // ── Commerce, health, edtech ───────────────────────────────────────────────

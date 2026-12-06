@@ -1,7 +1,8 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { connection } from "next/server";
 import { auth } from "@/lib/auth/server";
 import { db, schema } from "@/lib/db";
+import { limited, RULES } from "@/lib/rate-limit";
 import { processQueue } from "@/lib/mail/send";
 
 const bad = (error: string, status = 400) => Response.json({ error }, { status });
@@ -17,6 +18,8 @@ export async function POST(req: Request) {
   const { data } = await auth.getSession();
   const user = data?.user;
   if (!user) return bad("Unauthorized", 401);
+  const slowDown = await limited(req, RULES.send, user.id);
+  if (slowDown) return slowDown;
 
   const b = (await req.json().catch(() => null)) as { personId?: unknown } | null;
   if (typeof b?.personId !== "string") return bad("personId is required");
@@ -51,4 +54,32 @@ export async function POST(req: Request) {
   // Send right away so the user sees the result. The cron route is the safety net for retries.
   const done = (await processQueue({ userId: user.id, limit: 5 })).find((r) => r.id === id);
   return Response.json({ ok: true, id, status: done?.status ?? "queued", previewUrl: done?.previewUrl ?? null, transport: done?.transport ?? null });
+}
+
+const TRACKED = ["sent", "opened", "replied", "bounced"] as const;
+
+/**
+ * Record what happened after a send. Real sends are switched off during the assignment and
+ * Gmail's read access is a restricted scope, so these outcomes are entered by the user.
+ * Only rows that were actually sent can be moved between these states.
+ */
+export async function PATCH(req: Request) {
+  await connection();
+  const { data } = await auth.getSession();
+  const user = data?.user;
+  if (!user) return bad("Unauthorized", 401);
+  const slowDown = await limited(req, RULES.draftSave, user.id);
+  if (slowDown) return slowDown;
+
+  const b = (await req.json().catch(() => null)) as { id?: unknown; status?: unknown } | null;
+  const status = TRACKED.find((s) => s === b?.status);
+  if (typeof b?.id !== "string" || !status) return bad("id and a status of sent, opened, replied or bounced are required");
+
+  const updated = await db
+    .update(schema.outreach)
+    .set({ status, updatedAt: new Date() })
+    .where(and(eq(schema.outreach.id, b.id), eq(schema.outreach.userId, user.id), inArray(schema.outreach.status, [...TRACKED])))
+    .returning({ id: schema.outreach.id });
+  if (!updated.length) return bad("Only sent emails can be updated", 404);
+  return Response.json({ ok: true, status });
 }

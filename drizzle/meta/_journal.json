@@ -29,6 +29,13 @@
       "when": 1796572863652,
       "tag": "0003_puzzling_nick_fury",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796579882670,
+      "tag": "0004_loud_kree",
+      "breakpoints": true
     }
   ]
 }

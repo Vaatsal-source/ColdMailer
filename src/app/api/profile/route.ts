@@ -8,6 +8,7 @@ import { embed } from "@/lib/ai/embed";
 import { db, schema } from "@/lib/db";
 import type { ProfileFacts } from "@/lib/db/schema";
 import { extractFacts, profileToText } from "@/lib/profile/extract";
+import { limited, RULES } from "@/lib/rate-limit";
 
 // First request on a cold function downloads the ~23 MB MiniLM weights, so allow extra time.
 export const maxDuration = 60;
@@ -27,7 +28,10 @@ const bad = (error: string, status = 400) => Response.json({ error }, { status }
 /** Parse a CV (PDF) or free text into suggested facts. Nothing is stored here. */
 export async function POST(req: Request) {
   await connection();
-  if (!(await userId())) return bad("Unauthorized", 401);
+  const uid = await userId();
+  if (!uid) return bad("Unauthorized", 401);
+  const slowDown = await limited(req, RULES.cvParse, uid);
+  if (slowDown) return slowDown;
 
   let text = "";
   const type = req.headers.get("content-type") ?? "";
@@ -69,6 +73,8 @@ export async function PUT(req: Request) {
   await connection();
   const uid = await userId();
   if (!uid) return bad("Unauthorized", 401);
+  const slowDown = await limited(req, RULES.profileSave, uid);
+  if (slowDown) return slowDown;
 
   const body = (await req.json().catch(() => null)) as { facts?: Record<string, unknown>; name?: unknown } | null;
   const f = body?.facts;

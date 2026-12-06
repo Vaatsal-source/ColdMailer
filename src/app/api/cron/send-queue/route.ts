@@ -1,5 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { connection } from "next/server";
+import { sql } from "drizzle-orm";
+import { db } from "@/lib/db";
 import { processQueue } from "@/lib/mail/send";
 
 /**
@@ -16,5 +18,7 @@ export async function GET(req: Request) {
   if (given.length !== want.length || !timingSafeEqual(given, want)) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   const results = await processQueue({ limit: 25 });
+  // Housekeeping: drop rate-limit counters whose window ended long ago.
+  await db.execute(sql`delete from rate_limits where window_start < now() - interval '1 day'`);
   return Response.json({ processed: results.length, results });
 }

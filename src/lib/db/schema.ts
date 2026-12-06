@@ -137,6 +137,13 @@ export const outreach = pgTable(
   (t) => [index("outreach_queue_idx").on(t.status, t.scheduledAt), index("outreach_user_idx").on(t.userId)],
 );
 
+/** Fixed-window request counters for rate limiting. Postgres, because serverless has no shared memory. */
+export const rateLimits = pgTable("rate_limits", {
+  key: text().primaryKey(),
+  windowStart: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  count: integer().notNull().default(0),
+});
+
 /** One connected Gmail account per user. The refresh token is stored encrypted (AES-256-GCM). */
 export const gmailConnections = pgTable("gmail_connections", {
   id: uuid().primaryKey().defaultRandom(),

@@ -12,7 +12,7 @@ Add your background, get founders ranked by what you genuinely share with them, 
 | **2. People** | Founders are ranked by a deterministic overlap score (65%) plus local MiniLM semantic similarity (35%). Every match shows the facts behind it. |
 | **3. Profile** | The founder's background, their startup, and an email finder (pattern candidates plus an MX check). |
 | **4. Review** | Template drafts built only from confirmed facts, with phrase-bank autocomplete (Ctrl+Space accepts). |
-| **5. Outreach** | Send a test to yourself and track it: `queued → sent`, with retries on failure. |
+| **5. Outreach** | Send a test to yourself and track it: `queued → sent`, with retries on failure, then record what happened next (`opened`, `replied`, `bounced`). |
 
 **Safety:** sending to founders is disabled. No function that sends accepts a recipient; the worker looks up the signed-in user's own address, so a send can only ever reach you.
 
@@ -55,6 +55,11 @@ Secrets live in `.env.local`, which is git-ignored. `neon deploy` fills the Neon
 
 GitHub Actions (`.github/workflows/ci.yml`) runs lint, type-check, tests and a production build on every push and pull request. The build step uses placeholder values only; no secrets are stored in CI. Deploys are handled by the hosting platform's Git integration (e.g. Vercel). A manual-only workflow, `db-migrate.yml`, applies database migrations on request and needs a `DATABASE_URL_UNPOOLED` environment secret.
 
+## Safety and limits
+
+- **Rate limiting.** Postgres-backed fixed windows per user (CV parsing 10/hour, profile saves 30/hour, draft saves 120/hour, sends 20/hour) and per IP for sign-in and sign-up attempts (20 per 10 minutes). Over the limit returns `429` with `Retry-After`.
+- **Your data.** *Delete my account and data* on the Outreach page removes the profile, drafts, outreach log, Gmail connection (revoked at Google) and the sign-in account. See `/privacy`.
+
 ## Sending
 
 Test sends use one of two transports:
@@ -62,7 +67,7 @@ Test sends use one of two transports:
 - **Preview inbox (default, no setup).** [Ethereal](https://ethereal.email), a free fake SMTP service. Nothing is delivered; you get a link to view the email. Test content passes through that third-party service, so avoid sensitive text.
 - **Gmail (optional).** *Connect Gmail* on the Outreach page sends the test to your own inbox. It asks only for `gmail.send`, which cannot read mail, and the refresh token is stored encrypted (AES-256-GCM). To enable it, create a Google OAuth *Web application* client with the Gmail API on, add yourself as a test user, and register the redirect URI `http://localhost:3000/api/gmail/callback`.
 
-Sends are queued in Postgres and claimed with `FOR UPDATE SKIP LOCKED`, so concurrent workers never take the same job. Failures retry with backoff (2, then 4 minutes), then show as `failed` with the reason. A send is attempted immediately when queued; `GET /api/cron/send-queue` retries the rest on a schedule.
+Sends are queued in Postgres and claimed with `FOR UPDATE SKIP LOCKED`, so concurrent workers never take the same job. Failures retry with backoff (2, then 4 minutes), then show as `failed` with the reason. A send is attempted immediately when queued. A scheduled workflow (`.github/workflows/send-queue.yml`, every 10 minutes) calls `GET /api/cron/send-queue` to retry the rest. Set a `CRON_SECRET` secret and an `APP_URL` variable in the repository, and the same `CRON_SECRET` on the host; until both exist the job skips itself.
 
 ## Autocomplete
 
@@ -70,7 +75,7 @@ A hand-written phrase bank (`src/lib/suggest/suggest.ts`), not a model. It finds
 
 ## Data
 
-29 startups and 51 founders, curated by hand from company sites and public press. Education or past employers are filled only where widely documented, and left empty otherwise. **Re-verify against a primary source before real outreach.** No email addresses are stored; candidates are inferred from name and domain and always labelled unverified.
+29 startups and 51 founders, curated with AI assistance from public information. The founder education and past-employer facts behind personalised hooks were checked against public web sources: 24 of 27 confirmed, 1 corrected and 2 removed as unsupported (details in `src/data/startups.ts`). Facts are left empty when unconfirmed. **Re-verify against a primary source before real outreach.** No email addresses are stored; candidates are inferred from name and domain and always labelled unverified.
 
 ## Project layout
 
@@ -88,5 +93,4 @@ tests/            node:test unit tests
 - **Gmail is in Google's testing mode:** only listed test users can connect (up to 100) and refresh tokens expire after 7 days. Public use needs Google's verification for the sensitive `gmail.send` scope.
 - **Mailbox verification is MX-level only.** Outbound port 25 is blocked on most home networks and clouds, so SMTP probing needs a VPS or a paid verifier. The probe in `src/lib/email/find.ts` is not run against founders.
 - **Local MiniLM on serverless** may be heavy to deploy. If the model cannot load, ranking falls back to overlap only, and the UI says so.
-- **Scheduled retries** need a scheduler (e.g. Vercel Cron) calling `/api/cron/send-queue`.
 - **Local DNS:** if `*.neon.tech` does not resolve on your network, run with `NODE_OPTIONS="--require ./scripts/dev-dns.cjs"`, or set your DNS to 8.8.8.8.

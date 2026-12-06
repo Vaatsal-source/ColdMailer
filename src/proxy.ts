@@ -5,7 +5,7 @@ import { auth } from "@/lib/auth/server";
 export default auth.middleware({
   loginUrl: "/auth/sign-in",
   // The cron route does its own bearer-secret check instead of a session.
-  publicRoutes: ["/", "/api/cron"],
+  publicRoutes: ["/", "/privacy", "/api/cron"],
 });
 
 export const config = {
