@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   // Native / worker-based packages must not be bundled.
-  serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node", "onnxruntime-web", "sharp", "pdf-parse", "pdfjs-dist"],
+  serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node", "onnxruntime-web", "sharp", "pdf-parse", "pdfjs-dist", "@napi-rs/canvas"],
   // Next's file tracer can't see packages that load native binaries or workers
   // dynamically, so without these the deployed function would ship without the model
   // runtime or the PDF worker. onnxruntime-node ships binaries for every OS (288 MB), so

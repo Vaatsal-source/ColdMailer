@@ -1,3 +1,6 @@
+// pdf-parse/worker must be imported before pdf-parse. It ships the PDF worker embedded as a
+// data URL, so nothing has to be found on disk, which is what breaks in serverless bundles.
+import { CanvasFactory, getData } from "pdf-parse/worker";
 import { PDFParse } from "pdf-parse";
 import { connection } from "next/server";
 import { auth } from "@/lib/auth/server";
@@ -8,6 +11,8 @@ import { extractFacts, profileToText } from "@/lib/profile/extract";
 
 // First request on a cold function downloads the ~23 MB MiniLM weights, so allow extra time.
 export const maxDuration = 60;
+
+PDFParse.setWorker(getData());
 
 const MAX_PDF_BYTES = 5 * 1024 * 1024;
 const MAX_ITEMS = 25;
@@ -32,13 +37,16 @@ export async function POST(req: Request) {
     if (!(file instanceof File)) return bad("Attach a PDF as `file`");
     if (file.type !== "application/pdf") return bad("Only PDF files are supported");
     if (file.size > MAX_PDF_BYTES) return bad("PDF is larger than 5 MB");
-    const parser = new PDFParse({ data: new Uint8Array(await file.arrayBuffer()) });
+    let parser: PDFParse | null = null;
     try {
+      parser = new PDFParse({ data: new Uint8Array(await file.arrayBuffer()), CanvasFactory });
       text = (await parser.getText()).text;
-    } catch {
+    } catch (err) {
+      // Log the real cause for the server logs; the user gets a friendly message.
+      console.error("[profile] PDF parse failed:", err);
       return bad("Could not read that PDF. Is it a scanned image? Try pasting text instead.", 422);
     } finally {
-      await parser.destroy();
+      await parser?.destroy().catch(() => undefined);
     }
   } else {
     const body = (await req.json().catch(() => null)) as { text?: unknown } | null;
