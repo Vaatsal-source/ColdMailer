@@ -54,9 +54,9 @@ export default function SignInPage() {
         <p className="mb-4 text-center text-xs text-white/60">Google sign-in not loading? Use your email below instead.</p>
 
         <form onSubmit={submit} className="space-y-3">
-          <input name="email" type="email" required placeholder="Email" autoComplete="email"
+          <input name="email" type="email" required placeholder="Email" aria-label="Email" autoComplete="email"
             className="w-full rounded-xl bg-black/30 px-4 py-3 outline-none ring-1 ring-white/20 placeholder:text-white/40 focus:ring-white" />
-          <input name="password" type="password" required minLength={8} placeholder="Password"
+          <input name="password" type="password" required minLength={8} placeholder="Password" aria-label="Password"
             autoComplete={mode === "in" ? "current-password" : "new-password"}
             className="w-full rounded-xl bg-black/30 px-4 py-3 outline-none ring-1 ring-white/20 placeholder:text-white/40 focus:ring-white" />
           <button disabled={busy} className="w-full rounded-full border border-white/40 py-3 transition hover:bg-white/10 disabled:opacity-50">

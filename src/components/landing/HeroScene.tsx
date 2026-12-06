@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
@@ -8,11 +8,24 @@ import * as THREE from "three";
 /** Four arms reaching out from a shared centre: one outreach, many people. */
 const ANGLES = [45, 135, 225, 315].map((d) => THREE.MathUtils.degToRad(d));
 
-function Arm({ angle, phase }: { angle: number; phase: number }) {
+/** True when the visitor's system asks for less motion. The scene then holds still. */
+const REDUCED = "(prefers-reduced-motion: reduce)";
+
+function subscribeToMotionPreference(onChange: () => void) {
+  const q = window.matchMedia(REDUCED);
+  q.addEventListener("change", onChange);
+  return () => q.removeEventListener("change", onChange);
+}
+
+function useReducedMotion() {
+  return useSyncExternalStore(subscribeToMotionPreference, () => window.matchMedia(REDUCED).matches, () => false);
+}
+
+function Arm({ angle, phase, still }: { angle: number; phase: number; still: boolean }) {
   const ref = useRef<THREE.Group>(null);
 
   useFrame(({ clock }) => {
-    if (!ref.current) return;
+    if (!ref.current || still) return;
     // The arm breathes in and out along its own axis.
     const reach = 0.5 + 0.06 * Math.sin(clock.elapsedTime * 1.1 + phase);
     ref.current.position.y = reach;
@@ -34,11 +47,11 @@ function Arm({ angle, phase }: { angle: number; phase: number }) {
   );
 }
 
-function Rig() {
+function Rig({ still }: { still: boolean }) {
   const group = useRef<THREE.Group>(null);
 
   useFrame(({ pointer, clock }, delta) => {
-    if (!group.current) return;
+    if (!group.current || still) return;
     const g = group.current;
     // Ease toward the pointer so the mark feels weighty rather than twitchy.
     g.rotation.y = THREE.MathUtils.damp(g.rotation.y, pointer.x * 0.5, 3, delta);
@@ -49,13 +62,14 @@ function Rig() {
   return (
     <group ref={group}>
       {ANGLES.map((a, i) => (
-        <Arm key={a} angle={a} phase={i * 1.3} />
+        <Arm key={a} angle={a} phase={i * 1.3} still={still} />
       ))}
     </group>
   );
 }
 
 export default function HeroScene() {
+  const still = useReducedMotion();
   return (
     <Canvas
       dpr={[1, 1.75]}
@@ -71,7 +85,7 @@ export default function HeroScene() {
         <Lightformer form="rect" intensity={2} position={[-5, 0, 2]} scale={[2, 6, 1]} color="#ffd2a1" />
         <Lightformer form="ring" intensity={2} position={[4, -2, 3]} scale={3} color="#ff5a2a" />
       </Environment>
-      <Rig />
+      <Rig still={still} />
     </Canvas>
   );
 }
