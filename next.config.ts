@@ -18,6 +18,11 @@ const nextConfig: NextConfig = {
       "./node_modules/onnxruntime-node/bin/napi-v6/linux/**/*",
       "./node_modules/onnxruntime-common/**/*",
       "./node_modules/pdf-parse/**/*",
+      // pdf-parse loads @napi-rs/canvas at import time and that package picks its native
+      // build by platform name at runtime, which the tracer can't follow. Without these the
+      // function crashes with a 500 on Vercel (reproduced locally by hiding the module).
+      "./node_modules/@napi-rs/canvas/**/*",
+      "./node_modules/@napi-rs/canvas-linux-x64-gnu/**/*",
     ],
   },
   turbopack: {
