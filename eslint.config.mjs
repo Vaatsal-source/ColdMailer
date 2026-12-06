@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored third-party agent skills, not application code.
+    ".claude/**",
+    // Local-only Node tooling (CommonJS preload).
+    "scripts/**",
   ]),
 ]);
 

@@ -1,0 +1,79 @@
+import { PDFParse } from "pdf-parse";
+import { connection } from "next/server";
+import { auth } from "@/lib/auth/server";
+import { embed } from "@/lib/ai/embed";
+import { db, schema } from "@/lib/db";
+import type { ProfileFacts } from "@/lib/db/schema";
+import { extractFacts, profileToText } from "@/lib/profile/extract";
+
+const MAX_PDF_BYTES = 5 * 1024 * 1024;
+const MAX_ITEMS = 25;
+
+async function userId() {
+  const { data } = await auth.getSession();
+  return data?.user?.id ?? null;
+}
+
+const bad = (error: string, status = 400) => Response.json({ error }, { status });
+
+/** Parse a CV (PDF) or free text into suggested facts. Nothing is stored here. */
+export async function POST(req: Request) {
+  await connection();
+  if (!(await userId())) return bad("Unauthorized", 401);
+
+  let text = "";
+  const type = req.headers.get("content-type") ?? "";
+
+  if (type.includes("multipart/form-data")) {
+    const file = (await req.formData()).get("file");
+    if (!(file instanceof File)) return bad("Attach a PDF as `file`");
+    if (file.type !== "application/pdf") return bad("Only PDF files are supported");
+    if (file.size > MAX_PDF_BYTES) return bad("PDF is larger than 5 MB");
+    const parser = new PDFParse({ data: new Uint8Array(await file.arrayBuffer()) });
+    try {
+      text = (await parser.getText()).text;
+    } catch {
+      return bad("Could not read that PDF. Is it a scanned image? Try pasting text instead.", 422);
+    } finally {
+      await parser.destroy();
+    }
+  } else {
+    const body = (await req.json().catch(() => null)) as { text?: unknown } | null;
+    if (typeof body?.text !== "string") return bad("Send { text } or a PDF");
+    text = body.text.slice(0, 20_000);
+  }
+
+  if (text.trim().length < 20) return bad("Not enough text to read", 422);
+  return Response.json({ facts: extractFacts(text), chars: text.length });
+}
+
+function cleanList(v: unknown): string[] | null {
+  if (!Array.isArray(v)) return null;
+  const items = v.filter((x): x is string => typeof x === "string").map((x) => x.trim().slice(0, 80)).filter(Boolean);
+  return [...new Set(items)].slice(0, MAX_ITEMS);
+}
+
+/** Save the facts the user confirmed, and embed them for semantic ranking. */
+export async function PUT(req: Request) {
+  await connection();
+  const uid = await userId();
+  if (!uid) return bad("Unauthorized", 401);
+
+  const body = (await req.json().catch(() => null)) as { facts?: Record<string, unknown> } | null;
+  const f = body?.facts;
+  const facts: ProfileFacts | null =
+    f && cleanList(f.education) && cleanList(f.companies) && cleanList(f.skills) && cleanList(f.interests)
+      ? { education: cleanList(f.education)!, companies: cleanList(f.companies)!, skills: cleanList(f.skills)!, interests: cleanList(f.interests)! }
+      : null;
+  if (!facts) return bad("facts must have education, companies, skills and interests as string arrays");
+
+  // If the model can't load (e.g. cold serverless start), ranking falls back to overlap only.
+  const embedding = await embed(profileToText(facts)).catch(() => null);
+
+  await db
+    .insert(schema.profiles)
+    .values({ userId: uid, facts, embedding })
+    .onConflictDoUpdate({ target: schema.profiles.userId, set: { facts, embedding, updatedAt: new Date() } });
+
+  return Response.json({ ok: true, semantic: embedding !== null });
+}

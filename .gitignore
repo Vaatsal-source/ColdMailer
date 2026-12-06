@@ -1,6 +1,4 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
-# dependencies
+# ── Dependencies ──────────────────────────────────────────────────────────────
 /node_modules
 /.pnp
 .pnp.*
@@ -10,32 +8,52 @@
 !.yarn/releases
 !.yarn/versions
 
-# testing
-/coverage
+# ── Secrets & environment ─────────────────────────────────────────────────────
+# Never commit real values. `.env.example` is the template and IS committed.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.backup
+*.bak
 
-# next.js
+# ── Neon ──────────────────────────────────────────────────────────────────────
+# Local branch pointer written by `neon link` / `neon init`.
+# neon.ts (the infrastructure config) IS committed.
+.neon
+
+# ── Build output ──────────────────────────────────────────────────────────────
 /.next/
 /out/
-
-# production
 /build
+*.tsbuildinfo
+next-env.d.ts
 
-# misc
+# ── Caches & generated assets ─────────────────────────────────────────────────
+# MiniLM model weights are downloaded on first use (~23 MB). Not source.
+/.cache/
+
+# ── Testing ───────────────────────────────────────────────────────────────────
+/coverage
+
+# ── Deployment ────────────────────────────────────────────────────────────────
+.vercel
+
+# ── AI coding-agent tooling (local, not part of the product) ─────────────────
+# Vendored third-party skills, per-machine settings and transcripts.
+/.claude/
+
+# ── Editors & OS ──────────────────────────────────────────────────────────────
+.vscode/*
+!.vscode/extensions.json
+.idea/
 .DS_Store
-*.pem
+Thumbs.db
 
-# debug
+# ── Logs ──────────────────────────────────────────────────────────────────────
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
-
-# env files (can opt-in for committing if needed)
-.env*
-
-# vercel
-.vercel
-
-# typescript
-*.tsbuildinfo
-next-env.d.ts
+*.log

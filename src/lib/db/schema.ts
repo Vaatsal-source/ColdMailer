@@ -1,0 +1,145 @@
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+/**
+ * `userId` columns hold the Neon Auth user id (neon_auth.user.id). Auth lives in
+ * its own schema, so we store the id as plain text rather than a foreign key.
+ */
+
+export const emailStatus = pgEnum("email_status", ["verified", "likely", "unverified", "invalid"]);
+export const outreachStatus = pgEnum("outreach_status", [
+  "drafted",
+  "queued",
+  "sending",
+  "sent",
+  "opened",
+  "replied",
+  "bounced",
+  "failed",
+]);
+
+/** What we extracted from the user's CV / answers. Embedding is a MiniLM vector. */
+export const profiles = pgTable("profiles", {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: text().notNull().unique(),
+  rawText: text(),
+  facts: jsonb().$type<ProfileFacts>().notNull().default({ education: [], companies: [], skills: [], interests: [] }),
+  embedding: jsonb().$type<number[]>(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+export const startups = pgTable("startups", {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull(),
+  slug: text().notNull().unique(),
+  website: text(),
+  domain: text(),
+  sector: text(),
+  city: text(),
+  stage: text(),
+  description: text(),
+  whyWorkHere: text(),
+  tags: text().array().notNull().default([]),
+  source: text(),
+  // Domain-level mail readiness. Individual addresses are never stored.
+  mxOk: boolean(),
+  mxHosts: text().array().notNull().default([]),
+  mxCheckedAt: timestamp({ withTimezone: true }),
+});
+
+export const people = pgTable(
+  "people",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    startupId: uuid()
+      .notNull()
+      .references(() => startups.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    role: text().notNull(),
+    bio: text(),
+    education: text().array().notNull().default([]),
+    pastCompanies: text().array().notNull().default([]),
+    skills: text().array().notNull().default([]),
+    interests: text().array().notNull().default([]),
+    sourceUrl: text(),
+    email: text(),
+    emailStatus: emailStatus().notNull().default("unverified"),
+    emailConfidence: integer().notNull().default(0),
+    embedding: jsonb().$type<number[]>(),
+  },
+  (t) => [index("people_startup_idx").on(t.startupId)],
+);
+
+export const matches = pgTable(
+  "matches",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: text().notNull(),
+    personId: uuid()
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    score: integer().notNull(),
+    reasons: jsonb().$type<MatchReason[]>().notNull().default([]),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("matches_user_person").on(t.userId, t.personId), index("matches_user_score_idx").on(t.userId, t.score)],
+);
+
+export const emails = pgTable(
+  "emails",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: text().notNull(),
+    personId: uuid()
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    template: text().notNull(),
+    subject: text().notNull(),
+    body: text().notNull(),
+    factsUsed: jsonb().$type<string[]>().notNull().default([]),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("emails_user_person").on(t.userId, t.personId)],
+);
+
+/** One row per outreach attempt; doubles as the send queue. */
+export const outreach = pgTable(
+  "outreach",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: text().notNull(),
+    personId: uuid()
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    emailId: uuid().references(() => emails.id, { onDelete: "set null" }),
+    status: outreachStatus().notNull().default("drafted"),
+    note: text(),
+    attempts: integer().notNull().default(0),
+    scheduledAt: timestamp({ withTimezone: true }),
+    sentAt: timestamp({ withTimezone: true }),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("outreach_queue_idx").on(t.status, t.scheduledAt), index("outreach_user_idx").on(t.userId)],
+);
+
+export type ProfileFacts = {
+  education: string[];
+  companies: string[];
+  skills: string[];
+  interests: string[];
+};
+
+export type MatchReason = {
+  label: string;
+  kind: "school" | "company" | "skill" | "interest";
+};
