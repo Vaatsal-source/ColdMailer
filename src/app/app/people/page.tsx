@@ -27,7 +27,7 @@ async function Ranked() {
     );
   }
 
-  const ranked = await rankPeople(user.id);
+  const ranked = await rankPeople(profile);
   const semantic = profile.embedding !== null;
 
   return (

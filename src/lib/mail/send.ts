@@ -1,6 +1,6 @@
 import "server-only";
 import { eq, sql } from "drizzle-orm";
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
 import { decrypt } from "@/lib/crypto";
 import { db, schema } from "@/lib/db";
@@ -32,8 +32,9 @@ export async function gmailStatus(userId: string) {
 
 type Message = { from?: string; to: string; subject: string; text: string };
 
-async function viaGmail(userId: string, msg: Message) {
-  const [conn] = await db.select().from(gmailConnections).where(eq(gmailConnections.userId, userId));
+type GmailConnection = typeof gmailConnections.$inferSelect;
+
+async function viaGmail(conn: GmailConnection | undefined, msg: Message) {
   if (!conn) return null;
 
   let accessToken: string;
@@ -55,13 +56,38 @@ async function viaGmail(userId: string, msg: Message) {
   return { transport: "gmail" as const, previewUrl: null, detail: `Sent from ${conn.gmailAddress} (id ${json.id})` };
 }
 
-/** Ethereal is a free fake SMTP inbox: it accepts mail and shows a preview link, delivering nothing. No account or key needed. */
-async function viaEthereal(msg: Message) {
-  const account = await nodemailer.createTestAccount();
-  const transport = nodemailer.createTransport({ host: account.smtp.host, port: account.smtp.port, secure: account.smtp.secure, auth: { user: account.user, pass: account.pass } });
-  const info = await transport.sendMail({ from: `Coldstart <${account.user}>`, to: msg.to, subject: msg.subject, text: msg.text });
-  const previewUrl = nodemailer.getTestMessageUrl(info) || null;
-  return { transport: "ethereal" as const, previewUrl, detail: "Preview inbox (nothing was delivered)" };
+/**
+ * Ethereal is a free fake SMTP inbox: it accepts mail and shows a preview link, delivering nothing.
+ * No account or key needed. Creating its throwaway account is a network round trip, so one account
+ * is reused for a while instead of being created on every send.
+ */
+const ETHEREAL_TTL_MS = 30 * 60_000;
+let ethereal: { at: number; ready: Promise<{ user: string; transport: Transporter }> } | null = null;
+
+function etherealAccount() {
+  if (ethereal && Date.now() - ethereal.at < ETHEREAL_TTL_MS) return ethereal.ready;
+  const ready = nodemailer.createTestAccount().then((a) => ({
+    user: a.user,
+    transport: nodemailer.createTransport({ host: a.smtp.host, port: a.smtp.port, secure: a.smtp.secure, auth: { user: a.user, pass: a.pass } }),
+  }));
+  ethereal = { at: Date.now(), ready };
+  ready.catch(() => {
+    if (ethereal?.ready === ready) ethereal = null; // never cache a failure
+  });
+  return ready;
+}
+
+async function viaEthereal(msg: Message, retried = false): Promise<{ transport: "ethereal"; previewUrl: string | null; detail: string }> {
+  try {
+    const { user, transport } = await etherealAccount();
+    const info = await transport.sendMail({ from: `Coldstart <${user}>`, to: msg.to, subject: msg.subject, text: msg.text });
+    return { transport: "ethereal", previewUrl: nodemailer.getTestMessageUrl(info) || null, detail: "Preview inbox (nothing was delivered)" };
+  } catch (err) {
+    // The cached account may have expired. Drop it and try once more with a fresh one.
+    ethereal = null;
+    if (retried) throw err;
+    return viaEthereal(msg, true);
+  }
 }
 
 class GmailAuthError extends Error {}
@@ -97,22 +123,25 @@ async function claim(limit: number, userId?: string): Promise<Claimed[]> {
 async function deliver(job: Claimed) {
   try {
     if (!job.email_id) throw new Error("No saved draft for this send");
-    const [row] = await db
-      .select({ subject: emails.subject, body: emails.body, name: people.name, company: startups.name })
-      .from(emails)
-      .innerJoin(people, eq(people.id, emails.personId))
-      .innerJoin(startups, eq(startups.id, people.startupId))
-      .where(eq(emails.id, job.email_id));
+    const emailId = job.email_id;
+    const [[row], to, [conn]] = await Promise.all([
+      db
+        .select({ subject: emails.subject, body: emails.body, name: people.name, company: startups.name })
+        .from(emails)
+        .innerJoin(people, eq(people.id, emails.personId))
+        .innerJoin(startups, eq(startups.id, people.startupId))
+        .where(eq(emails.id, emailId)),
+      ownAddress(job.user_id),
+      db.select().from(gmailConnections).where(eq(gmailConnections.userId, job.user_id)),
+    ]);
     if (!row) throw new Error("Draft not found");
-
-    const to = await ownAddress(job.user_id);
     const msg: Message = {
       to,
       subject: `[Test] ${row.subject}`,
       text: `— Coldstart test send —\nThis was NOT sent to ${row.name} (${row.company}). It is a preview of what you would send them.\n\n${row.body}`,
     };
 
-    const sent = (await viaGmail(job.user_id, msg)) ?? (await viaEthereal(msg));
+    const sent = (await viaGmail(conn, msg)) ?? (await viaEthereal(msg));
     await db.update(outreach).set({ status: "sent", sentAt: new Date(), transport: sent.transport, previewUrl: sent.previewUrl, note: `${sent.detail} → ${to}`, updatedAt: new Date() }).where(eq(outreach.id, job.id));
     return { id: job.id, status: "sent" as const, previewUrl: sent.previewUrl, transport: sent.transport };
   } catch (e) {

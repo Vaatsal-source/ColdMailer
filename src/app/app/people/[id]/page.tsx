@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, PenLine } from "lucide-react";
 import { Avatar, Chip, DomainBadge, ScoreRing } from "@/components/app/ui";
 import { candidates } from "@/lib/email/find";
-import { getMatch, getPerson, requireUser } from "@/lib/data";
+import { getPerson, getProfile, matchFor, requireUser } from "@/lib/data";
 
 export default function ProfilePage(props: PageProps<"/app/people/[id]">) {
   return (
@@ -17,10 +17,11 @@ export default function ProfilePage(props: PageProps<"/app/people/[id]">) {
 async function Profile({ params }: PageProps<"/app/people/[id]">) {
   const { id } = await params;
   const user = await requireUser();
-  const row = /^[0-9a-f-]{36}$/i.test(id) ? await getPerson(id) : null;
+  // The founder comes from the in-memory catalog; only the profile needs the database.
+  const [row, profile] = await Promise.all([/^[0-9a-f-]{36}$/i.test(id) ? getPerson(id) : null, getProfile(user.id)]);
   if (!row) notFound();
   const { p, s } = row;
-  const match = await getMatch(user.id, id);
+  const match = matchFor(profile, row);
   const guesses = s.domain ? candidates(p.name, s.domain).slice(0, 4) : [];
 
   return (

@@ -40,6 +40,10 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: CV extraction evaluation
+        # Fails if extraction quality drops below the floor (baseline is about 95%).
+        run: npm run eval:extract -- --min-f1=0.90
+
       - name: Build
         run: npm run build
         env:

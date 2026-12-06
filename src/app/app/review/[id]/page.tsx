@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import EmailEditor from "@/components/app/EmailEditor";
-import { EMPTY_FACTS, getDraft, getMatch, getPerson, getProfile, requireUser } from "@/lib/data";
+import { EMPTY_FACTS, getDraft, getPerson, getProfile, matchFor, requireUser } from "@/lib/data";
 
 export default function ReviewPage(props: PageProps<"/app/review/[id]">) {
   return (
@@ -14,10 +14,13 @@ export default function ReviewPage(props: PageProps<"/app/review/[id]">) {
 async function Review({ params }: PageProps<"/app/review/[id]">) {
   const { id } = await params;
   const user = await requireUser();
-  const row = /^[0-9a-f-]{36}$/i.test(id) ? await getPerson(id) : null;
+  const [row, profile, draft] = await Promise.all([
+    /^[0-9a-f-]{36}$/i.test(id) ? getPerson(id) : null,
+    getProfile(user.id),
+    getDraft(user.id, id),
+  ]);
   if (!row) notFound();
-
-  const [match, profile, draft] = await Promise.all([getMatch(user.id, id), getProfile(user.id), getDraft(user.id, id)]);
+  const match = matchFor(profile, row);
 
   return (
     <EmailEditor

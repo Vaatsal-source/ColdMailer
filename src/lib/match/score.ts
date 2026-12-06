@@ -83,3 +83,53 @@ export function finalScore(overlap: number, cosine: number | null): number {
   const sem = Math.min(1, Math.max(0, (cosine - 0.05) / 0.5));
   return Math.round(0.65 * overlap + 0.35 * sem * 100);
 }
+
+// ── Ranking over the founder catalog ────────────────────────────────────────────
+// Pure functions with structural types, so the data layer can pass its database rows in
+// directly and the logic stays unit-testable without a database.
+
+export type CatalogRow = {
+  p: { id: string; name: string; role: string; education: string[]; pastCompanies: string[]; interests: string[]; embedding: number[] | null };
+  s: { name: string; domain: string | null; sector: string | null; city: string | null; tags: string[]; mxOk: boolean | null };
+};
+
+export type Ranked = {
+  id: string;
+  name: string;
+  role: string;
+  company: string;
+  domain: string | null;
+  sector: string | null;
+  city: string | null;
+  score: number;
+  overlap: number;
+  reasons: MatchReason[];
+  mxOk: boolean | null;
+};
+
+/** Unit-length vectors (MiniLM output is normalised), so cosine similarity is a dot product. */
+const dot = (a: number[], b: number[]) => {
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += a[i] * b[i];
+  return sum;
+};
+
+export function scoreRow({ p, s }: CatalogRow, facts: ProfileFacts, userVec: number[] | null): Ranked {
+  const { overlap, reasons } = overlapScore(facts, {
+    education: p.education,
+    pastCompanies: p.pastCompanies,
+    interests: p.interests,
+    tags: s.tags,
+    sector: s.sector,
+  });
+  const cos = userVec && p.embedding ? dot(userVec, p.embedding) : null;
+  return {
+    id: p.id, name: p.name, role: p.role, company: s.name, domain: s.domain, sector: s.sector, city: s.city,
+    score: finalScore(overlap, cos), overlap, reasons, mxOk: s.mxOk,
+  };
+}
+
+/** Score every founder and order best first; ties fall back to name so the order is stable. */
+export function rankCatalog(rows: CatalogRow[], facts: ProfileFacts, userVec: number[] | null): Ranked[] {
+  return rows.map((r) => scoreRow(r, facts, userVec)).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+}

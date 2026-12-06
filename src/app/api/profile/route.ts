@@ -9,6 +9,7 @@ import { db, schema } from "@/lib/db";
 import type { ProfileFacts } from "@/lib/db/schema";
 import { extractFacts, profileToText } from "@/lib/profile/extract";
 import { limited, RULES } from "@/lib/rate-limit";
+import { createTimer } from "@/lib/timing";
 
 // First request on a cold function downloads the ~23 MB MiniLM weights, so allow extra time.
 export const maxDuration = 60;
@@ -28,9 +29,10 @@ const bad = (error: string, status = 400) => Response.json({ error }, { status }
 /** Parse a CV (PDF) or free text into suggested facts. Nothing is stored here. */
 export async function POST(req: Request) {
   await connection();
-  const uid = await userId();
+  const t = createTimer();
+  const uid = await t.time("session", () => userId());
   if (!uid) return bad("Unauthorized", 401);
-  const slowDown = await limited(req, RULES.cvParse, uid);
+  const slowDown = await t.time("ratelimit", () => limited(req, RULES.cvParse, uid));
   if (slowDown) return slowDown;
 
   let text = "";
@@ -59,7 +61,7 @@ export async function POST(req: Request) {
   }
 
   if (text.trim().length < 20) return bad("Not enough text to read", 422);
-  return Response.json({ facts: extractFacts(text), chars: text.length });
+  return t.stamp(Response.json({ facts: extractFacts(text), chars: text.length }));
 }
 
 function cleanList(v: unknown): string[] | null {
@@ -71,9 +73,10 @@ function cleanList(v: unknown): string[] | null {
 /** Save the facts the user confirmed, and embed them for semantic ranking. */
 export async function PUT(req: Request) {
   await connection();
-  const uid = await userId();
+  const t = createTimer();
+  const uid = await t.time("session", () => userId());
   if (!uid) return bad("Unauthorized", 401);
-  const slowDown = await limited(req, RULES.profileSave, uid);
+  const slowDown = await t.time("ratelimit", () => limited(req, RULES.profileSave, uid));
   if (slowDown) return slowDown;
 
   const body = (await req.json().catch(() => null)) as { facts?: Record<string, unknown>; name?: unknown } | null;
@@ -86,12 +89,14 @@ export async function PUT(req: Request) {
   if (!facts) return bad("facts must have education, companies, skills and interests as string arrays");
 
   // If the model can't load (e.g. cold serverless start), ranking falls back to overlap only.
-  const embedding = await embed(profileToText(facts)).catch(() => null);
+  const embedding = await t.time("embed", () => embed(profileToText(facts)).catch(() => null));
 
-  await db
-    .insert(schema.profiles)
-    .values({ userId: uid, facts, embedding, displayName })
-    .onConflictDoUpdate({ target: schema.profiles.userId, set: { facts, embedding, displayName, updatedAt: new Date() } });
+  await t.time("db", () =>
+    db
+      .insert(schema.profiles)
+      .values({ userId: uid, facts, embedding, displayName })
+      .onConflictDoUpdate({ target: schema.profiles.userId, set: { facts, embedding, displayName, updatedAt: new Date() } }),
+  );
 
-  return Response.json({ ok: true, semantic: embedding !== null });
+  return t.stamp(Response.json({ ok: true, semantic: embedding !== null }));
 }

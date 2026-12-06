@@ -46,7 +46,9 @@ Secrets live in `.env.local`, which is git-ignored. `neon deploy` fills the Neon
 
 | Command | Description |
 | --- | --- |
-| `npm test` | Unit tests: extraction, scoring, autocomplete, encryption |
+| `npm test` | Unit tests: extraction, scoring, ranking, autocomplete, encryption, timing |
+| `npm run eval:extract` | CV-extraction accuracy on labelled cases (precision, recall, F1) |
+| `npm run perf -- <url>` | Latency of the key routes, with a throwaway account that is deleted afterwards |
 | `npm run lint` / `typecheck` | ESLint / TypeScript |
 | `npm run db:generate` / `db:migrate` | Create / apply Drizzle migrations |
 | `npm run db:check` | Verify the database connection and tables |

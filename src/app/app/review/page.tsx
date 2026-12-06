@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { Avatar, PageHeader } from "@/components/app/ui";
-import { rankPeople, requireUser } from "@/lib/data";
+import { getProfile, rankPeople, requireUser } from "@/lib/data";
 
 export default function ReviewIndex() {
   return (
@@ -13,7 +13,7 @@ export default function ReviewIndex() {
 
 async function Picker() {
   const user = await requireUser();
-  const top = (await rankPeople(user.id)).slice(0, 12);
+  const top = (await rankPeople(await getProfile(user.id))).slice(0, 12);
   return (
     <>
       <PageHeader eyebrow="Step 3" title={<>Who do you want to <span className="serif">write to?</span></>} />
