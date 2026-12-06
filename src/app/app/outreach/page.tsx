@@ -51,7 +51,7 @@ async function Tracker({ searchParams }: Pick<PageProps<"/app/outreach">, "searc
         ))}
       </div>
 
-      {rows.length > 0 && <p className="mb-3 text-xs text-white/40">After a send, set what happened next from the status menu: opened, replied or bounced.</p>}
+      {rows.length > 0 && <p className="mb-3 text-xs text-white/40">After a send, set what happened next from the status menu: opened, replied or bounced. Follow-up reminders are on the <Link href="/app/calendar" className="underline underline-offset-4 hover:text-white">Calendar</Link>.</p>}
 
       {rows.length === 0 ? (
         <div className="glass rounded-3xl p-10 text-center">

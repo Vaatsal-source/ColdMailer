@@ -134,9 +134,28 @@ export const outreach = pgTable(
     previewUrl: text(),
     scheduledAt: timestamp({ withTimezone: true }),
     sentAt: timestamp({ withTimezone: true }),
+    /** When to follow up. Empty means "use the suggestion" (a few days after sending). */
+    followUpAt: timestamp({ withTimezone: true }),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("outreach_queue_idx").on(t.status, t.scheduledAt), index("outreach_user_idx").on(t.userId)],
+);
+
+/** Calls and interviews the user adds by hand, optionally tied to a founder. */
+export const appointments = pgTable(
+  "appointments",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: text().notNull(),
+    personId: uuid().references(() => people.id, { onDelete: "set null" }),
+    title: text().notNull(),
+    startsAt: timestamp({ withTimezone: true }).notNull(),
+    durationMin: integer().notNull().default(30),
+    location: text(),
+    notes: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("appointments_user_idx").on(t.userId, t.startsAt)],
 );
 
 /** Fixed-window request counters for rate limiting. Postgres, because serverless has no shared memory. */

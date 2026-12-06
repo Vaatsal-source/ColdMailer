@@ -100,3 +100,12 @@ export async function getOutreach(userId: string) {
     .where(eq(outreach.userId, userId))
     .orderBy(desc(outreach.updatedAt));
 }
+
+export async function getAppointments(userId: string) {
+  return db
+    .select({ a: schema.appointments, name: people.name })
+    .from(schema.appointments)
+    .leftJoin(people, eq(schema.appointments.personId, people.id))
+    .where(eq(schema.appointments.userId, userId))
+    .orderBy(schema.appointments.startsAt);
+}

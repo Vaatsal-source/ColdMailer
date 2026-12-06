@@ -17,7 +17,7 @@ export default function Privacy() {
         <ul className="list-disc space-y-2 pl-5">
           <li>Your account: name, email address and sign-in session, held by Neon Auth.</li>
           <li>The facts you confirm from your CV (education, companies, skills, interests) and the name you choose to sign emails with. The CV file itself is read once and is not stored.</li>
-          <li>Your match scores, saved drafts and outreach log.</li>
+          <li>Your match scores, saved drafts and outreach log, and any follow-up dates and appointments you add. A reply you paste to find dates is read in your browser and is not sent or stored.</li>
           <li>If you connect Gmail: your Gmail address and a refresh token, stored encrypted.</li>
           <li>Request counters used for rate limiting, keyed by your account or IP address, which are deleted after a day.</li>
         </ul>
@@ -41,7 +41,7 @@ export default function Privacy() {
       </Section>
 
       <Section title="Deleting your data">
-        <p>On the Outreach page, choose <strong className="text-white">Delete my account and data</strong>. It revokes the Gmail connection at Google, then removes your profile, drafts, matches, outreach log and sign-in account. You can also disconnect Gmail alone from the same page, or remove access at <a className="underline underline-offset-4" href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+        <p>On the Outreach page, choose <strong className="text-white">Delete my account and data</strong>. It revokes the Gmail connection at Google, then removes your profile, drafts, matches, outreach log, appointments and sign-in account. You can also disconnect Gmail alone from the same page, or remove access at <a className="underline underline-offset-4" href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
       </Section>
 
       <Section title="Contact">

@@ -20,6 +20,7 @@ export async function DELETE() {
 
   await db.transaction(async (tx) => {
     await tx.delete(schema.outreach).where(eq(schema.outreach.userId, uid));
+    await tx.delete(schema.appointments).where(eq(schema.appointments.userId, uid));
     await tx.delete(schema.emails).where(eq(schema.emails.userId, uid));
     await tx.delete(schema.matches).where(eq(schema.matches.userId, uid));
     await tx.delete(schema.profiles).where(eq(schema.profiles.userId, uid));

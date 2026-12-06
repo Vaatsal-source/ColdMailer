@@ -77,7 +77,22 @@ export async function PATCH(req: Request) {
   const slowDown = await limited(req, RULES.draftSave, user.id);
   if (slowDown) return slowDown;
 
-  const b = (await req.json().catch(() => null)) as { id?: unknown; status?: unknown } | null;
+  const b = (await req.json().catch(() => null)) as { id?: unknown; status?: unknown; followUpAt?: unknown } | null;
+
+  // Changing the follow-up date: only for emails that were sent and not yet answered.
+  if (b?.followUpAt !== undefined) {
+    const when = typeof b.followUpAt === "string" ? new Date(b.followUpAt) : null;
+    if (typeof b.id !== "string" || !when || Number.isNaN(when.getTime())) return bad("id and a valid followUpAt are required");
+    if (when.getFullYear() < 2020 || when.getFullYear() > 2100) return bad("Choose a realistic date");
+    const moved = await db
+      .update(schema.outreach)
+      .set({ followUpAt: when })
+      .where(and(eq(schema.outreach.id, b.id), eq(schema.outreach.userId, user.id), inArray(schema.outreach.status, ["sent", "opened"])))
+      .returning({ id: schema.outreach.id });
+    if (!moved.length) return bad("Only sent emails without a reply have a follow-up", 404);
+    return Response.json({ ok: true });
+  }
+
   const status = TRACKED.find((s) => s === b?.status);
   if (typeof b?.id !== "string" || !status) return bad("id and a status of sent, opened, replied or bounced are required");
 

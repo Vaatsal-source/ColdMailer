@@ -13,6 +13,10 @@ Add your background, get founders ranked by what you genuinely share with them, 
 | **3. Profile** | The founder's background with the sources for each fact, their startup, and an email finder (pattern candidates, an MX check, and a way to learn a company's pattern from an address you know). |
 | **4. Review** | Template drafts built only from confirmed facts, with alternative wording, phrase-bank autocomplete (Ctrl+Space accepts) and a live **claim check** that flags anything the draft says that you haven't confirmed. |
 | **5. Outreach** | Send a test to yourself and track it: `queued → sent`, with retries on failure, then record what happened next (`opened`, `replied`, `bounced`). |
+| **Calendar** | Follow-up reminders for sent emails (suggested five days later, editable), appointments you add for a call or interview, and an `.ics` download or *Add to Google Calendar* link for each. |
+| **Profile** | Your account, the name that signs your emails, your confirmed background, the Gmail connection, and *Delete my account and data*. |
+
+**Dates without reading your inbox.** Coldstart never reads mail. To pull dates out of a founder's reply, paste it on the Calendar page: simple rules find days and times (`15 Dec at 3:30 pm`, `Friday at 4pm`, `11/12/2026`) in your browser, nothing pasted is sent or stored, and you confirm each one. A date with no time is marked, not guessed. Numeric dates are read day first, and all times are India time (IST).
 
 **Safety:** sending to founders is disabled. No function that sends accepts a recipient; the worker looks up the signed-in user's own address, so a send can only ever reach you.
 
