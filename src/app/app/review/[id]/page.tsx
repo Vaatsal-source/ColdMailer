@@ -23,7 +23,7 @@ async function Review({ params }: PageProps<"/app/review/[id]">) {
     <EmailEditor
       person={{ id, name: row.p.name, role: row.p.role, company: row.s.name, sector: row.s.sector ?? "" }}
       reasons={match?.reasons ?? []}
-      sender={{ name: user.name || user.email.split("@")[0], email: user.email, facts: profile?.facts ?? EMPTY_FACTS }}
+      sender={{ name: profile?.displayName || (user.name && !user.name.includes("@") ? user.name : "") || user.email.split("@")[0], email: user.email, facts: profile?.facts ?? EMPTY_FACTS }}
       saved={draft ? { template: draft.template, subject: draft.subject, body: draft.body } : null}
     />
   );

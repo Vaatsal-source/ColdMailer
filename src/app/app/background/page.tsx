@@ -13,5 +13,6 @@ export default function BackgroundPage() {
 async function Loaded() {
   const user = await requireUser();
   const profile = await getProfile(user.id);
-  return <BackgroundForm initial={profile?.facts ?? EMPTY_FACTS} />;
+  const accountName = user.name && !user.name.includes("@") ? user.name : "";
+  return <BackgroundForm initial={profile?.facts ?? EMPTY_FACTS} initialName={profile?.displayName ?? accountName} />;
 }

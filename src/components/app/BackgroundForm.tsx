@@ -13,9 +13,10 @@ const GROUPS: { key: keyof ProfileFacts; title: string; kind?: "company" | "skil
   { key: "interests", title: "Interests", kind: "interest", hint: "e.g. Fintech" },
 ];
 
-export default function BackgroundForm({ initial }: { initial: ProfileFacts }) {
+export default function BackgroundForm({ initial, initialName }: { initial: ProfileFacts; initialName: string }) {
   const router = useRouter();
   const [facts, setFacts] = useState<ProfileFacts>(initial);
+  const [name, setName] = useState(initialName);
   const [text, setText] = useState("");
   const [fileName, setFileName] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -53,7 +54,7 @@ export default function BackgroundForm({ initial }: { initial: ProfileFacts }) {
     const res = await fetch("/api/profile", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ facts }),
+      body: JSON.stringify({ facts, name }),
     });
     const json = await res.json();
     setBusy(null);
@@ -111,6 +112,19 @@ export default function BackgroundForm({ initial }: { initial: ProfileFacts }) {
         <section className="glass rounded-3xl p-6">
           <p className="eyebrow mb-1 text-glow">What we found</p>
           <p className="mb-6 text-sm text-white/50">Fix anything wrong and add what we missed. Only these confirmed facts are ever used in an email.</p>
+
+          <div className="mb-5">
+            <label htmlFor="display-name" className="eyebrow mb-2 block text-white/50">Your name (signs your emails)</label>
+            <input
+              id="display-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={60}
+              autoComplete="name"
+              placeholder="e.g. Asha Verma"
+              className="w-full rounded-xl bg-black/30 px-4 py-2.5 text-sm outline-none ring-1 ring-line placeholder:text-white/25 focus:ring-ember"
+            />
+          </div>
 
           {GROUPS.map((g) => (
             <div key={g.key} className="mb-5">

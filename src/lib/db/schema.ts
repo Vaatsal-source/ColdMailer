@@ -32,6 +32,8 @@ export const outreachStatus = pgEnum("outreach_status", [
 export const profiles = pgTable("profiles", {
   id: uuid().primaryKey().defaultRandom(),
   userId: text().notNull().unique(),
+  /** Name used to sign drafts. Falls back to the account name when empty. */
+  displayName: text(),
   rawText: text(),
   facts: jsonb().$type<ProfileFacts>().notNull().default({ education: [], companies: [], skills: [], interests: [] }),
   embedding: jsonb().$type<number[]>(),

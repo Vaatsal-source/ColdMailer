@@ -70,8 +70,9 @@ export async function PUT(req: Request) {
   const uid = await userId();
   if (!uid) return bad("Unauthorized", 401);
 
-  const body = (await req.json().catch(() => null)) as { facts?: Record<string, unknown> } | null;
+  const body = (await req.json().catch(() => null)) as { facts?: Record<string, unknown>; name?: unknown } | null;
   const f = body?.facts;
+  const displayName = typeof body?.name === "string" ? body.name.replace(/\s+/g, " ").trim().slice(0, 60) || null : null;
   const facts: ProfileFacts | null =
     f && cleanList(f.education) && cleanList(f.companies) && cleanList(f.skills) && cleanList(f.interests)
       ? { education: cleanList(f.education)!, companies: cleanList(f.companies)!, skills: cleanList(f.skills)!, interests: cleanList(f.interests)! }
@@ -83,8 +84,8 @@ export async function PUT(req: Request) {
 
   await db
     .insert(schema.profiles)
-    .values({ userId: uid, facts, embedding })
-    .onConflictDoUpdate({ target: schema.profiles.userId, set: { facts, embedding, updatedAt: new Date() } });
+    .values({ userId: uid, facts, embedding, displayName })
+    .onConflictDoUpdate({ target: schema.profiles.userId, set: { facts, embedding, displayName, updatedAt: new Date() } });
 
   return Response.json({ ok: true, semantic: embedding !== null });
 }
