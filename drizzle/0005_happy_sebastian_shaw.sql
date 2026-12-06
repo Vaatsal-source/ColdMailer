@@ -1,0 +1,1 @@
+ALTER TABLE "people" ADD COLUMN "provenance" jsonb DEFAULT '{}'::jsonb NOT NULL;

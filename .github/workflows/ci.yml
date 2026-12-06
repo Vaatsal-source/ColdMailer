@@ -41,8 +41,12 @@ jobs:
         run: npm test
 
       - name: CV extraction evaluation
-        # Fails if extraction quality drops below the floor (baseline is about 95%).
-        run: npm run eval:extract -- --min-f1=0.90
+        # Fails if extraction quality drops below the floor (currently about 99% on all cases).
+        run: npm run eval:extract -- --min-f1=0.95
+
+      - name: Ranking quality evaluation
+        # Offline and deterministic (overlap score only). Fails if mean nDCG@5 drops (currently 98%).
+        run: npm run eval:ranking -- --min=0.95
 
       - name: Build
         run: npm run build

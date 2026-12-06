@@ -10,6 +10,7 @@ import pg from "pg";
 import { SOURCE, STARTUPS } from "../src/data/startups.ts";
 import { embed } from "../src/lib/ai/embed.ts";
 import { lookupMx, pooled } from "../src/lib/email/find.ts";
+import { personToText } from "../src/lib/match/text.ts";
 import { people, startups } from "../src/lib/db/schema.ts";
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL_UNPOOLED, max: 2 });
@@ -32,13 +33,7 @@ for (const [i, s] of STARTUPS.entries()) {
 
   await db.delete(people).where(eq(people.startupId, row.id));
   for (const f of s.founders) {
-    const text = [
-      `${f.name}, ${f.role} of ${s.name}, a ${s.sector} startup in ${s.city}.`,
-      s.description,
-      `Focus: ${s.tags.join(", ")}.`,
-      f.education?.length ? `Studied at ${f.education.join(", ")}.` : "",
-      f.pastCompanies?.length ? `Previously at ${f.pastCompanies.join(", ")}.` : "",
-    ].filter(Boolean).join(" ");
+    const text = personToText(s, f);
 
     await db.insert(people).values({
       startupId: row.id, name: f.name, role: f.role, bio: s.description,

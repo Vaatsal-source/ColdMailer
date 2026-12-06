@@ -13,7 +13,7 @@ test("same school is the strongest signal and is named as the reason", () => {
 
 test("a different IIT is only a weak 'fellow alumnus' match", () => {
   const r = overlapScore(user, { ...base, education: ["IIT Bombay"] });
-  assert.equal(r.overlap, 16);
+  assert.equal(r.overlap, 10);
   assert.equal(r.reasons[0].label, "Fellow IIT alumnus");
 });
 
@@ -32,7 +32,7 @@ test("final score falls back to overlap when embeddings are unavailable", () => 
 });
 
 test("semantic similarity can reorder but is bounded", () => {
-  assert.equal(finalScore(0, 1), 35);
-  assert.equal(finalScore(100, -1), 65);
+  assert.equal(finalScore(0, 1), 5, "semantic can add at most its weight");
+  assert.equal(finalScore(100, -1), 95, "and can never take away more than the rest");
   assert.ok(finalScore(40, 0.5) > finalScore(40, 0.1));
 });

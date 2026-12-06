@@ -5,6 +5,7 @@
  *   npm run eval:extract
  *   npm run eval:extract -- --min-f1=0.70     exit 1 if overall F1 falls below the floor (for CI)
  *   npm run eval:extract -- --json            machine-readable output
+ *   npm run eval:extract -- --round=3         only one round of cases (1 = original, 2 = tuned on, 3 = held out)
  */
 import { extractFacts } from "../../src/lib/profile/extract.ts";
 import { CASES } from "./cases.ts";
@@ -13,8 +14,10 @@ import { FIELDS, scoreCase, summarise, type Facts } from "./metrics.ts";
 const args = process.argv.slice(2);
 const floor = Number(args.find((a) => a.startsWith("--min-f1="))?.split("=")[1] ?? "");
 const asJson = args.includes("--json");
+const round = args.find((a) => a.startsWith("--round="))?.split("=")[1];
 
-const results = CASES.map((c) => {
+const selected = round ? CASES.filter((c) => String(c.round ?? 1) === round) : CASES;
+const results = selected.map((c) => {
   const a = extractFacts(c.text);
   const actual: Facts = { education: a.education, companies: a.companies, skills: a.skills, interests: a.interests };
   return scoreCase(c.id, c.note, c.expected, actual);

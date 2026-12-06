@@ -64,3 +64,29 @@ test("ranking does not modify the catalog it was given (it is shared and cached)
 test("an empty catalog ranks to an empty list", () => {
   assert.deepEqual(rankCatalog([], facts, null), []);
 });
+
+// ── company matching and the narrowed Payments skill ────────────────────────────
+import { overlapScore, sameCompany } from "../src/lib/match/score.ts";
+
+test("employer names match across divisions and legal suffixes, but not across different companies", () => {
+  assert.ok(sameCompany("Microsoft", "Microsoft Research India"));
+  assert.ok(sameCompany("Google Pay", "Google"));
+  assert.ok(sameCompany("Acme Technologies Pvt. Ltd.", "acme technologies"));
+  assert.ok(!sameCompany("Delta Finance", "Delta Airlines"), "two multi-word names must be equal");
+  assert.ok(!sameCompany("Go", "Google"), "a very short word is not a prefix match");
+  assert.ok(!sameCompany("", "Google"));
+});
+
+test("a shared past employer is named in the reason", () => {
+  const r = overlapScore({ education: [], companies: ["Microsoft"], skills: [], interests: [] }, { education: [], pastCompanies: ["Microsoft Research India"], interests: [], tags: [], sector: null });
+  assert.equal(r.overlap, 30);
+  assert.equal(r.reasons[0].label, "Both worked at Microsoft");
+});
+
+test("a Payments skill fits payments companies, not every fintech company", () => {
+  const user = { education: [], companies: [], skills: ["Payments"], interests: [] };
+  const payments = overlapScore(user, { education: [], pastCompanies: [], interests: [], tags: ["payments", "fintech"], sector: "Fintech" });
+  const broker = overlapScore(user, { education: [], pastCompanies: [], interests: [], tags: ["fintech", "investing"], sector: "Fintech" });
+  assert.equal(payments.overlap, 12);
+  assert.equal(broker.overlap, 0);
+});

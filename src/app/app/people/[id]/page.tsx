@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, PenLine } from "lucide-react";
+import { ArrowLeft, PenLine, ShieldCheck } from "lucide-react";
 import { Avatar, Chip, DomainBadge, ScoreRing } from "@/components/app/ui";
-import { candidates } from "@/lib/email/find";
+import EmailFinder from "@/components/app/EmailFinder";
+import { hostOf } from "@/lib/facts/verify";
 import { getPerson, getProfile, matchFor, requireUser } from "@/lib/data";
 
 export default function ProfilePage(props: PageProps<"/app/people/[id]">) {
@@ -22,7 +23,6 @@ async function Profile({ params }: PageProps<"/app/people/[id]">) {
   if (!row) notFound();
   const { p, s } = row;
   const match = matchFor(profile, row);
-  const guesses = s.domain ? candidates(p.name, s.domain).slice(0, 4) : [];
 
   return (
     <>
@@ -51,6 +51,7 @@ async function Profile({ params }: PageProps<"/app/people/[id]">) {
             {!p.pastCompanies.length && !p.education.length && (
               <p className="mt-6 text-xs text-white/40">We only list background we could confirm from public sources.</p>
             )}
+            <Sources facts={[...p.education, ...p.pastCompanies]} provenance={p.provenance} />
           </section>
 
           <section className="glass rounded-3xl p-6">
@@ -73,15 +74,7 @@ async function Profile({ params }: PageProps<"/app/people/[id]">) {
             <h2 className="eyebrow mb-2 text-white/50">Email finder</h2>
             <DomainBadge mxOk={s.mxOk} />
             {s.mxHosts[0] && <p className="mt-1 text-xs text-white/35">Mail handled by {s.mxHosts[0]}</p>}
-            <ul className="mt-3 space-y-1 text-sm text-white/60">
-              {guesses.map((g) => (
-                <li key={g.address} className="flex justify-between gap-3">
-                  <span className="truncate">{g.address}</span>
-                  <span className="shrink-0 text-xs text-white/30">{g.pattern}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-2 text-xs text-white/35">Inferred patterns, <strong>unverified</strong>. We confirm the domain takes mail, never that this mailbox exists.</p>
+            {s.domain ? <EmailFinder founder={p.name} domain={s.domain} /> : <p className="mt-2 text-xs text-white/35">No domain on record for this company.</p>}
           </div>
 
           <Link href={`/app/review/${p.id}`} className="flex items-center justify-between rounded-full bg-white py-2 pl-6 pr-2 text-black transition hover:scale-[1.01]">
@@ -101,5 +94,37 @@ function Step({ title, sub }: { title: string; sub: string }) {
       <p className="text-lg">{title}</p>
       <p className="text-sm text-white/55">{sub}</p>
     </li>
+  );
+}
+
+const verified = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+
+/** Where each background fact comes from, so a user can check it before relying on it in an email. */
+function Sources({ facts, provenance }: { facts: string[]; provenance: Record<string, { sources: string[]; verifiedAt: string }> }) {
+  if (!facts.length) return null;
+  return (
+    <div className="mt-8 border-t border-line pt-5">
+      <h3 className="eyebrow mb-3 flex items-center gap-2 text-white/50"><ShieldCheck className="size-3.5" /> Where this comes from</h3>
+      <ul className="space-y-2 text-sm">
+        {facts.map((fact) => {
+          const entry = provenance[fact];
+          return (
+            <li key={fact} className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-white/80">{fact}</span>
+              {entry?.sources.length ? (
+                <>
+                  {entry.sources.map((url) => (
+                    <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="text-xs text-glow underline underline-offset-4">{hostOf(url)}</a>
+                  ))}
+                  <span className="text-xs text-white/35">checked {verified.format(new Date(entry.verifiedAt))}</span>
+                </>
+              ) : (
+                <span className="text-xs text-amber-200/80">not independently verified</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

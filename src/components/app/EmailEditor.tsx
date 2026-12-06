@@ -1,8 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
 import { applySuggestion, draftEmail, suggestAll, type Context, type Suggestion } from "@/lib/suggest/suggest";
+import { auditDraft, describeViolation } from "@/lib/suggest/audit";
+import { sameCompany } from "@/lib/match/score";
+import { INSTITUTES, INTERESTS, SKILLS } from "@/lib/profile/extract";
 import { Chip, PageHeader } from "@/components/app/ui";
 import type { MatchReason, ProfileFacts } from "@/lib/db/schema";
 
@@ -12,7 +15,7 @@ type Sender = { name: string; email: string; facts: ProfileFacts };
 const TEMPLATES = { short: "Short & direct", story: "Story-led", curious: "Curious question" } as const;
 type TemplateKey = keyof typeof TEMPLATES;
 
-export default function EmailEditor({ person, reasons, sender, saved }: { person: Person; reasons: MatchReason[]; sender: Sender; saved: { template: string; subject: string; body: string } | null }) {
+export default function EmailEditor({ person, reasons, sender, saved, knownCompanies }: { person: Person; reasons: MatchReason[]; sender: Sender; saved: { template: string; subject: string; body: string } | null; knownCompanies: string[] }) {
   const initialKey = (saved && saved.template in TEMPLATES ? saved.template : "short") as TemplateKey;
   const [template, setTemplate] = useState<TemplateKey>(initialKey);
   const [variant, setVariant] = useState(0);
@@ -55,6 +58,19 @@ export default function EmailEditor({ person, reasons, sender, saved }: { person
     setMore(0);
     update({ body: applySuggestion(current.body, s) });
   };
+
+  // Claim check: does the draft mention a school, employer, skill or interest that is not confirmed?
+  const violations = useMemo(
+    () =>
+      auditDraft(
+        `${current.subject}
+${current.body}`,
+        { ...sender.facts, recipientCompany: person.company, recipientSector: person.sector || undefined },
+        { institutes: INSTITUTES, companies: knownCompanies, skills: SKILLS, interests: INTERESTS },
+        sameCompany,
+      ),
+    [current.subject, current.body, sender.facts, person.company, person.sector, knownCompanies],
+  );
 
   const factsUsed = [...reasons.map((r) => r.label), ...(sender.facts.education[0] ? [sender.facts.education[0]] : []), ...sender.facts.skills.slice(0, 3)];
 
@@ -119,6 +135,22 @@ export default function EmailEditor({ person, reasons, sender, saved }: { person
               }
             }}
             className="mt-2 w-full resize-none rounded-xl bg-black/30 px-4 py-3 leading-relaxed outline-none ring-1 ring-line focus:ring-ember" />
+
+          <div className="mt-3" aria-live="polite">
+            {violations.length === 0 ? (
+              <p className="flex items-center gap-2 text-xs text-emerald-300/90">
+                <ShieldCheck className="size-3.5" /> Claim check: everything this draft says about you is a fact you confirmed.
+              </p>
+            ) : (
+              <div role="alert" className="rounded-xl border border-amber-300/40 bg-amber-300/10 p-3 text-xs text-amber-100">
+                <p className="mb-1 flex items-center gap-2 font-medium"><AlertTriangle className="size-3.5" /> Claim check: this draft mentions things you haven&apos;t confirmed</p>
+                <ul className="list-disc space-y-0.5 pl-5">
+                  {violations.map((v) => <li key={`${v.kind}:${v.text}`}>{describeViolation(v)}</li>)}
+                </ul>
+                <p className="mt-1 text-amber-100/70">Add it on the Background page, or remove it, so you only say what is true.</p>
+              </div>
+            )}
+          </div>
 
           <div className="mt-3 min-h-[3.25rem]" aria-live="polite">
             {suggestions.length > 0 ? (

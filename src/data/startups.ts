@@ -1,12 +1,13 @@
 /**
  * Seed: Indian startups worth working at, with their founders.
  *
- * How this was built (honestly): the list and the company descriptions were curated
- * with AI assistance from public knowledge, not scraped. The founder facts that drive
- * personalised hooks (`education`, `pastCompanies`) were then checked against public web
- * sources on 2026-12-06: 24 of 27 claims confirmed, 1 corrected (Naga Bharath Daka,
- * IIT Kharagpur -> IIT Bombay) and 2 removed as unsupported (Agnikul founders' IIT Madras;
- * the company was incubated there, which is not the same as studying there).
+ * How this was built (honestly): the list and the company descriptions were curated with AI
+ * assistance from public knowledge, not scraped. The founder facts that drive personalised
+ * hooks (`education`, `pastCompanies`) were checked against public web sources on 2026-12-06,
+ * and each one now has its sources in provenance.ts. Along the way 1 fact was corrected (Naga
+ * Bharath Daka, IIT Kharagpur -> IIT Bombay) and 2 were removed as unsupported (Agnikul
+ * founders' IIT Madras; the company was incubated there, which is not the same as studying
+ * there). `npm run verify:facts` re-reads every source and confirms it still says the same.
  *
  * Rules: a fact is included only when a public source supports it. Unknown means empty,
  * because a wrong "we both went to X" is worse than no hook. Re-verify against a primary
@@ -34,7 +35,7 @@ export type SeedStartup = {
   founders: SeedFounder[];
 };
 
-export const SOURCE = "AI-assisted curation from public information; founder education/past-employer facts checked against public web sources 2026-12-06";
+export const SOURCE = "AI-assisted curation from public information; every founder education/past-employer fact has recorded sources, re-checked 2026-12-06";
 
 export const STARTUPS: SeedStartup[] = [
   // ── Fintech ────────────────────────────────────────────────────────────────
@@ -44,8 +45,8 @@ export const STARTUPS: SeedStartup[] = [
     whyWorkHere: "Engineers own high-throughput money movement and a large public API surface.",
     tags: ["payments", "fintech", "apis", "scale"],
     founders: [
-      { name: "Harshil Mathur", role: "Co-founder & CEO", education: ["IIT Roorkee"] },
-      { name: "Shashank Kumar", role: "Co-founder & MD", education: ["IIT Roorkee"] },
+      { name: "Harshil Mathur", role: "Co-founder & CEO", education: ["IIT Roorkee"], pastCompanies: ["Schlumberger"] },
+      { name: "Shashank Kumar", role: "Co-founder & MD", education: ["IIT Roorkee"], pastCompanies: ["Microsoft"] },
     ],
   },
   {
@@ -104,7 +105,7 @@ export const STARTUPS: SeedStartup[] = [
     description: "Digital money app built around everyday banking and spending insight.",
     whyWorkHere: "Design-forward consumer banking product.",
     tags: ["fintech", "consumer", "banking"],
-    founders: [{ name: "Jitendra Gupta", role: "Founder & CEO", pastCompanies: ["Citrus Pay"] }],
+    founders: [{ name: "Jitendra Gupta", role: "Founder & CEO", pastCompanies: ["Citrus Pay", "PayU"] }],
   },
   {
     slug: "fi-money", name: "Fi", domain: "fi.money", sector: "Fintech", city: "Bengaluru", stage: "Growth",
@@ -112,8 +113,8 @@ export const STARTUPS: SeedStartup[] = [
     whyWorkHere: "Founders from Google Pay's India team; strong product craft.",
     tags: ["fintech", "consumer", "banking", "payments"],
     founders: [
-      { name: "Sujith Narayanan", role: "Co-founder & CEO", pastCompanies: ["Google Pay"] },
-      { name: "Sumit Gwalani", role: "Co-founder & CTO", pastCompanies: ["Google Pay"] },
+      { name: "Sujith Narayanan", role: "Co-founder & CEO", pastCompanies: ["Google Pay", "Google"] },
+      { name: "Sumit Gwalani", role: "Co-founder & CTO", pastCompanies: ["Google Pay", "Google"] },
     ],
   },
   {
@@ -180,7 +181,7 @@ export const STARTUPS: SeedStartup[] = [
     description: "AI company building models and cloud infrastructure for India.",
     whyWorkHere: "Large-scale model and compute ambitions.",
     tags: ["ai", "llms", "infrastructure", "cloud"],
-    founders: [{ name: "Bhavish Aggarwal", role: "Founder", education: ["IIT Bombay"], pastCompanies: ["Ola"] }],
+    founders: [{ name: "Bhavish Aggarwal", role: "Founder", education: ["IIT Bombay"], pastCompanies: ["Ola", "Microsoft"] }],
   },
   {
     slug: "gnani-ai", name: "Gnani.ai", domain: "gnani.ai", sector: "Applied AI", city: "Bengaluru", stage: "Growth",

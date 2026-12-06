@@ -2,29 +2,7 @@
 import dns from "node:dns/promises";
 import net from "node:net";
 
-/** Most common founder-address shapes at Indian startups, most likely first. */
-const PATTERNS: [string, (f: string, l: string) => string][] = [
-  ["first", (f) => f],
-  ["first.last", (f, l) => `${f}.${l}`],
-  ["firstlast", (f, l) => `${f}${l}`],
-  ["flast", (f, l) => `${f[0]}${l}`],
-  ["first_last", (f, l) => `${f}_${l}`],
-  ["firstl", (f, l) => `${f}${l[0]}`],
-  ["last", (_f, l) => l],
-];
-
-const ascii = (s: string) =>
-  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
-
-export function candidates(fullName: string, domain: string) {
-  const parts = fullName.trim().split(/\s+/);
-  const first = ascii(parts[0] ?? "");
-  const last = ascii(parts.length > 1 ? parts[parts.length - 1] : "");
-  if (!first) return [];
-  return PATTERNS.filter(([, fn]) => last || fn.length === 1)
-    .map(([pattern, fn]) => ({ pattern, address: `${fn(first, last)}@${domain}` }))
-    .filter((c) => !c.address.startsWith("@"));
-}
+// Address patterns and candidate generation live in ./pattern.ts (pure, runs in the browser too).
 
 // ── MX lookup: cached, time-boxed, bounded concurrency ───────────────────────
 const resolver = new dns.Resolver({ timeout: 3000, tries: 2 });

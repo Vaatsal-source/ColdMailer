@@ -70,6 +70,12 @@ export async function rankPeople(profile: Profile): Promise<RankedPerson[]> {
   return rankCatalog(rows, profile?.facts ?? EMPTY_FACTS, profile?.embedding ?? null);
 }
 
+/** Every employer named in the catalog (startups and founders' past companies), for the draft claim check. */
+export async function knownCompanyNames(): Promise<string[]> {
+  const { rows } = await loadCatalog();
+  return [...new Set(rows.flatMap(({ p, s }) => [s.name, ...p.pastCompanies]))];
+}
+
 export async function getPerson(personId: string) {
   return (await loadCatalog()).byId.get(personId) ?? null;
 }

@@ -18,10 +18,27 @@ const shared = (a: string[], b: string[]) => {
 };
 const iitFamily = (s: string) => /^iit\b/i.test(s);
 
+const LEGAL = /\b(pvt|private|ltd|limited|inc|llp|corp|corporation)\b\.?/g;
+const companyWords = (s: string) => s.toLowerCase().replace(LEGAL, " ").replace(/[.,]/g, " ").split(/\s+/).filter(Boolean);
+
+/**
+ * Same employer? Equal ignoring case and legal suffixes, or one side is a single distinctive
+ * word that starts the other ("Microsoft" and "Microsoft Research India", "Google" and "Google
+ * Pay"). Two multi-word names must be equal, so "Delta Finance" and "Delta Airlines" differ.
+ */
+export function sameCompany(a: string, b: string): boolean {
+  const x = companyWords(a);
+  const y = companyWords(b);
+  if (!x.length || !y.length) return false;
+  if (x.join(" ") === y.join(" ")) return true;
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  return short.length === 1 && short[0].length >= 4 && long[0] === short[0];
+}
+
 /** What the user's skill labels mean in a startup's domain tags. */
 const SKILL_TO_TAG: Record<string, string[]> = {
   APIs: ["apis", "developer tools", "developer apis"],
-  Payments: ["payments", "fintech"],
+  Payments: ["payments"], // payments work, not fintech in general: a broad mapping ranked unrelated fintech first
   LLMs: ["llms", "ai", "genai"],
   NLP: ["llms", "indic languages", "voice ai", "ai"],
   "Machine learning": ["ai", "llms", "machine learning"],
@@ -47,14 +64,14 @@ export function overlapScore(user: ProfileFacts, c: Candidate): Scored {
     score += 38;
     reasons.push({ label: `${sameSchool[0]} alumnus`, kind: "school" });
   } else if (user.education.some(iitFamily) && c.education.some(iitFamily)) {
-    score += 16;
+    score += 10; // a different campus is a weaker tie than a skill that fits their domain (12)
     reasons.push({ label: "Fellow IIT alumnus", kind: "school" });
   }
 
-  const sameCompany = shared(user.companies, c.pastCompanies);
-  if (sameCompany.length) {
+  const sharedCompany = user.companies.find((u) => c.pastCompanies.some((f) => sameCompany(u, f)));
+  if (sharedCompany) {
     score += 30;
-    reasons.push({ label: `Both worked at ${sameCompany[0]}`, kind: "company" });
+    reasons.push({ label: `Both worked at ${sharedCompany}`, kind: "company" });
   }
 
   const sharedInterests = shared(user.interests, [...c.interests, ...(c.sector ? [c.sector] : [])]);
@@ -74,14 +91,18 @@ export function overlapScore(user: ProfileFacts, c: Candidate): Scored {
 }
 
 /**
- * Final rank score: 65% overlap, 35% semantic similarity. MiniLM cosine between
- * short texts sits roughly in 0.05–0.55, so it is rescaled to 0–1 first.
- * Semantic similarity only orders people; it never creates a "reason".
+ * Final rank score: mostly overlap, with semantic similarity as a small tie-breaker (SEMANTIC_WEIGHT).
+ * MiniLM cosine between short texts sits roughly in 0.05–0.55, so it is rescaled to 0–1 first.
+ * Semantic similarity only orders people; it never creates a "reason". The ranking evaluation
+ * showed it adds no measurable quality on its own and hurts when weighted heavily.
  */
-export function finalScore(overlap: number, cosine: number | null): number {
+/** How much semantic similarity contributes to the final score (the rest is overlap). */
+export const SEMANTIC_WEIGHT = 0.05; // a tie-breaker: at 0.35 it hurt ranking quality (see evals/ranking, --sweep)
+
+export function finalScore(overlap: number, cosine: number | null, semanticWeight = SEMANTIC_WEIGHT): number {
   if (cosine === null) return Math.round(overlap); // embeddings unavailable: overlap only
   const sem = Math.min(1, Math.max(0, (cosine - 0.05) / 0.5));
-  return Math.round(0.65 * overlap + 0.35 * sem * 100);
+  return Math.round((1 - semanticWeight) * overlap + semanticWeight * sem * 100);
 }
 
 // ── Ranking over the founder catalog ────────────────────────────────────────────
@@ -114,7 +135,7 @@ const dot = (a: number[], b: number[]) => {
   return sum;
 };
 
-export function scoreRow({ p, s }: CatalogRow, facts: ProfileFacts, userVec: number[] | null): Ranked {
+export function scoreRow({ p, s }: CatalogRow, facts: ProfileFacts, userVec: number[] | null, semanticWeight = SEMANTIC_WEIGHT): Ranked {
   const { overlap, reasons } = overlapScore(facts, {
     education: p.education,
     pastCompanies: p.pastCompanies,
@@ -125,11 +146,11 @@ export function scoreRow({ p, s }: CatalogRow, facts: ProfileFacts, userVec: num
   const cos = userVec && p.embedding ? dot(userVec, p.embedding) : null;
   return {
     id: p.id, name: p.name, role: p.role, company: s.name, domain: s.domain, sector: s.sector, city: s.city,
-    score: finalScore(overlap, cos), overlap, reasons, mxOk: s.mxOk,
+    score: finalScore(overlap, cos, semanticWeight), overlap, reasons, mxOk: s.mxOk,
   };
 }
 
 /** Score every founder and order best first; ties fall back to name so the order is stable. */
-export function rankCatalog(rows: CatalogRow[], facts: ProfileFacts, userVec: number[] | null): Ranked[] {
-  return rows.map((r) => scoreRow(r, facts, userVec)).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+export function rankCatalog(rows: CatalogRow[], facts: ProfileFacts, userVec: number[] | null, semanticWeight = SEMANTIC_WEIGHT): Ranked[] {
+  return rows.map((r) => scoreRow(r, facts, userVec, semanticWeight)).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 }

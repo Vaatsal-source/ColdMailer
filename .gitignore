@@ -37,6 +37,9 @@ next-env.d.ts
 # MiniLM model weights are downloaded on first use (~23 MB). Not source.
 /.cache/
 
+# Real address lists for the email-pattern evaluation must never be committed.
+*.local.csv
+
 # ── Testing ───────────────────────────────────────────────────────────────────
 /coverage
 

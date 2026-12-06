@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import EmailEditor from "@/components/app/EmailEditor";
-import { EMPTY_FACTS, getDraft, getPerson, getProfile, matchFor, requireUser } from "@/lib/data";
+import { EMPTY_FACTS, getDraft, getPerson, getProfile, knownCompanyNames, matchFor, requireUser } from "@/lib/data";
 
 export default function ReviewPage(props: PageProps<"/app/review/[id]">) {
   return (
@@ -14,10 +14,11 @@ export default function ReviewPage(props: PageProps<"/app/review/[id]">) {
 async function Review({ params }: PageProps<"/app/review/[id]">) {
   const { id } = await params;
   const user = await requireUser();
-  const [row, profile, draft] = await Promise.all([
+  const [row, profile, draft, knownCompanies] = await Promise.all([
     /^[0-9a-f-]{36}$/i.test(id) ? getPerson(id) : null,
     getProfile(user.id),
     getDraft(user.id, id),
+    knownCompanyNames(),
   ]);
   if (!row) notFound();
   const match = matchFor(profile, row);
@@ -28,6 +29,7 @@ async function Review({ params }: PageProps<"/app/review/[id]">) {
       reasons={match?.reasons ?? []}
       sender={{ name: profile?.displayName || (user.name && !user.name.includes("@") ? user.name : "") || user.email.split("@")[0], email: user.email, facts: profile?.facts ?? EMPTY_FACTS }}
       saved={draft ? { template: draft.template, subject: draft.subject, body: draft.body } : null}
+      knownCompanies={knownCompanies}
     />
   );
 }

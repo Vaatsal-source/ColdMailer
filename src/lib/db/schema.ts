@@ -74,6 +74,8 @@ export const people = pgTable(
     skills: text().array().notNull().default([]),
     interests: text().array().notNull().default([]),
     sourceUrl: text(),
+    /** Where each education / past-employer fact comes from: { fact: { sources, verifiedAt } }. */
+    provenance: jsonb().$type<Record<string, { sources: string[]; verifiedAt: string }>>().notNull().default({}),
     email: text(),
     emailStatus: emailStatus().notNull().default("unverified"),
     emailConfidence: integer().notNull().default(0),
