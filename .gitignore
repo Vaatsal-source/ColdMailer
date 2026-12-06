@@ -17,6 +17,8 @@
 *.key
 *.backup
 *.bak
+# Project-level MCP config can embed access tokens.
+.mcp.json
 
 # ── Neon ──────────────────────────────────────────────────────────────────────
 # Local branch pointer written by `neon link` / `neon init`.
@@ -28,6 +30,7 @@
 /out/
 /build
 *.tsbuildinfo
+.eslintcache
 next-env.d.ts
 
 # ── Caches & generated assets ─────────────────────────────────────────────────

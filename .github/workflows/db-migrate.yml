@@ -1,0 +1,37 @@
+name: Database migrate
+
+# Manual only. Schema changes touch real data, so a person decides when they run.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "migrate" to apply pending migrations to the database'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: Apply Drizzle migrations
+    if: ${{ inputs.confirm == 'migrate' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Add required reviewers to this environment in repo settings for an approval gate.
+    environment: production
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Migrate
+        run: npx drizzle-kit migrate
+        env:
+          # Direct (unpooled) Neon connection. Set it as an environment secret, never in the repo.
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}

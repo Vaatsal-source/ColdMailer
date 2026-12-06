@@ -15,6 +15,13 @@
       "when": 1796565139948,
       "tag": "0001_cuddly_magdalene",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796568109273,
+      "tag": "0002_many_northstar",
+      "breakpoints": true
     }
   ]
 }

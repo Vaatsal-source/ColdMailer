@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import GmailPanel from "@/components/app/GmailPanel";
 import { Avatar, PageHeader } from "@/components/app/ui";
 import { getOutreach, requireUser } from "@/lib/data";
+import { gmailStatus } from "@/lib/mail/send";
 
 type Status = "drafted" | "queued" | "sending" | "sent" | "opened" | "replied" | "bounced" | "failed";
 
@@ -18,22 +20,25 @@ const STATUS: Record<Status, string> = {
 
 const fmt = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
-export default function OutreachPage() {
+export default function OutreachPage({ searchParams }: PageProps<"/app/outreach">) {
   return (
     <Suspense fallback={<p className="text-white/40">Loading…</p>}>
-      <Tracker />
+      <Tracker searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Tracker() {
+async function Tracker({ searchParams }: Pick<PageProps<"/app/outreach">, "searchParams">) {
   const user = await requireUser();
-  const rows = await getOutreach(user.id);
+  const [rows, gmail, sp] = await Promise.all([getOutreach(user.id), gmailStatus(user.id), searchParams]);
+  const notice = sp.gmail === "connected" ? "connected" : typeof sp.reason === "string" ? sp.reason : null;
   const count = (s: Status) => rows.filter((r) => r.o.status === s).length;
 
   return (
     <>
       <PageHeader eyebrow="Step 4" title={<>Who you reached, and <span className="serif">what happened.</span></>} />
+
+      <GmailPanel configured={gmail.configured} connected={gmail.connected} address={gmail.address} notice={notice} />
 
       <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {(["drafted", "queued", "sent", "replied"] as const).map((s) => (
@@ -70,7 +75,10 @@ async function Tracker() {
                     </Link>
                   </td>
                   <td className="px-5 py-4"><span className={`rounded-full px-3 py-1 text-xs ${STATUS[o.status]}`}>{o.status}</span></td>
-                  <td className="hidden px-5 py-4 text-white/55 md:table-cell">{o.note}</td>
+                  <td className="hidden px-5 py-4 text-white/55 md:table-cell">
+                    {o.note}
+                    {o.previewUrl && <> · <a href={o.previewUrl} target="_blank" rel="noopener noreferrer" className="text-glow underline underline-offset-4">Open preview</a></>}
+                  </td>
                   <td className="px-5 py-4 text-right text-white/50">{fmt.format(o.updatedAt)}</td>
                 </tr>
               ))}

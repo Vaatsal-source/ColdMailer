@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { connection } from "next/server";
 import { auth } from "@/lib/auth/server";
 import { db, schema } from "@/lib/db";
+import { processQueue } from "@/lib/mail/send";
 
 const bad = (error: string, status = 400) => Response.json({ error }, { status });
 
@@ -30,6 +31,10 @@ export async function POST(req: Request) {
     status: "queued" as const,
     emailId: draft.id,
     scheduledAt: new Date(),
+    attempts: 0,
+    transport: null,
+    previewUrl: null,
+    sentAt: null,
     note: `Test send to your own inbox (${user.email})`,
     updatedAt: new Date(),
   };
@@ -39,10 +44,11 @@ export async function POST(req: Request) {
     .from(schema.outreach)
     .where(and(eq(schema.outreach.userId, user.id), eq(schema.outreach.personId, b.personId)));
 
-  if (existing) {
-    await db.update(schema.outreach).set(values).where(eq(schema.outreach.id, existing.id));
-    return Response.json({ ok: true, id: existing.id, status: "queued" });
-  }
-  const [row] = await db.insert(schema.outreach).values({ userId: user.id, personId: b.personId, ...values }).returning({ id: schema.outreach.id });
-  return Response.json({ ok: true, id: row.id, status: "queued" });
+  const id = existing
+    ? (await db.update(schema.outreach).set(values).where(eq(schema.outreach.id, existing.id)), existing.id)
+    : (await db.insert(schema.outreach).values({ userId: user.id, personId: b.personId, ...values }).returning({ id: schema.outreach.id }))[0].id;
+
+  // Send right away so the user sees the result. The cron route is the safety net for retries.
+  const done = (await processQueue({ userId: user.id, limit: 5 })).find((r) => r.id === id);
+  return Response.json({ ok: true, id, status: done?.status ?? "queued", previewUrl: done?.previewUrl ?? null, transport: done?.transport ?? null });
 }

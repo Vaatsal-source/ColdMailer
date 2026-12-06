@@ -125,12 +125,25 @@ export const outreach = pgTable(
     status: outreachStatus().notNull().default("drafted"),
     note: text(),
     attempts: integer().notNull().default(0),
+    /** "gmail" or "ethereal" (a preview inbox that delivers nothing). */
+    transport: text(),
+    previewUrl: text(),
     scheduledAt: timestamp({ withTimezone: true }),
     sentAt: timestamp({ withTimezone: true }),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("outreach_queue_idx").on(t.status, t.scheduledAt), index("outreach_user_idx").on(t.userId)],
 );
+
+/** One connected Gmail account per user. The refresh token is stored encrypted (AES-256-GCM). */
+export const gmailConnections = pgTable("gmail_connections", {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: text().notNull().unique(),
+  gmailAddress: text().notNull(),
+  refreshTokenEnc: text().notNull(),
+  scope: text().notNull(),
+  connectedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
 
 export type ProfileFacts = {
   education: string[];

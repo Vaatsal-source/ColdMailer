@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
+import { applySuggestion, softLower, suggest, type Suggestion } from "@/lib/suggest/suggest";
 import { Chip, PageHeader } from "@/components/app/ui";
 import type { MatchReason, ProfileFacts } from "@/lib/db/schema";
 
@@ -24,8 +25,8 @@ function draft(key: TemplateKey, p: Person, reasons: MatchReason[], s: Sender) {
   const skills = s.facts.skills.slice(0, 3);
   const intro = edu ? `I'm ${me}, from ${edu}` : `I'm ${me}`;
   const build = skills.length ? ` I work mostly with ${skills.join(", ")}.` : "";
-  const common = hook ? ` We have something in common: ${hook.toLowerCase()}.` : "";
-  const why = p.sector ? `what ${p.company} is building in ${p.sector.toLowerCase()}` : `what ${p.company} is building`;
+  const common = hook ? ` We have something in common: ${hook}.` : "";
+  const why = p.sector ? `what ${p.company} is building in ${softLower(p.sector)}` : `what ${p.company} is building`;
 
   switch (key) {
     case "story":
@@ -53,7 +54,7 @@ export default function EmailEditor({ person, reasons, sender, saved }: { person
   const [edits, setEdits] = useState<{ key: TemplateKey; subject: string; body: string } | null>(
     saved ? { key: initialKey, subject: saved.subject, body: saved.body } : null,
   );
-  const [state, setState] = useState<{ kind: "idle" | "saving" | "saved" | "queued" | "error"; msg?: string }>({ kind: "idle" });
+  const [state, setState] = useState<{ kind: "idle" | "saving" | "saved" | "sent" | "queued" | "error"; msg?: string; link?: string }>({ kind: "idle" });
 
   // Switching template discards manual edits on purpose: edits belong to one template.
   const current = edits?.key === template ? edits : { key: template, ...generated };
@@ -62,20 +63,40 @@ export default function EmailEditor({ person, reasons, sender, saved }: { person
     setEdits({ ...current, ...patch });
   };
 
+  const suggestions = useMemo(
+    () =>
+      suggest(current.body, {
+        first: person.name.split(" ")[0],
+        me: sender.name.split(" ")[0],
+        company: person.company,
+        sector: person.sector || undefined,
+        education: sender.facts.education[0],
+        skills: sender.facts.skills,
+        reasons,
+      }),
+    [current.body, person, sender, reasons],
+  );
+
+  const accept = (s: Suggestion) => update({ body: applySuggestion(current.body, s) });
+
   const factsUsed = [...reasons.map((r) => r.label), ...(sender.facts.education[0] ? [sender.facts.education[0]] : []), ...sender.facts.skills.slice(0, 3)];
 
   async function post(url: string, body: unknown) {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json.error ?? "Request failed");
+    return json as { status?: string; previewUrl?: string | null; transport?: string | null };
   }
 
   async function save(thenQueue: boolean) {
     setState({ kind: "saving" });
     try {
       await post("/api/emails", { personId: person.id, template, subject: current.subject, body: current.body, factsUsed });
-      if (thenQueue) await post("/api/outreach", { personId: person.id });
-      setState({ kind: thenQueue ? "queued" : "saved" });
+      if (!thenQueue) return setState({ kind: "saved" });
+      const r = await post("/api/outreach", { personId: person.id });
+      if (r.status === "sent") setState({ kind: "sent", link: r.previewUrl ?? undefined, msg: r.transport === "gmail" ? "Sent to your inbox via Gmail" : "Preview ready (nothing was delivered)" });
+      else if (r.status === "failed") setState({ kind: "error", msg: "The send failed. See the note in Outreach." });
+      else setState({ kind: "queued" });
     } catch (e) {
       setState({ kind: "error", msg: e instanceof Error ? e.message : "Something went wrong" });
     }
@@ -106,11 +127,36 @@ export default function EmailEditor({ person, reasons, sender, saved }: { person
 
           <label className="eyebrow text-white/50" htmlFor="body">Message</label>
           <textarea id="body" rows={12} value={current.body} onChange={(e) => update({ body: e.target.value })}
+            onKeyDown={(e) => {
+              // Ctrl+Space accepts the top suggestion, like completion in a code editor.
+              if (e.ctrlKey && e.code === "Space" && suggestions[0]) {
+                e.preventDefault();
+                accept(suggestions[0]);
+              }
+            }}
             className="mt-2 w-full resize-none rounded-xl bg-black/30 px-4 py-3 leading-relaxed outline-none ring-1 ring-line focus:ring-ember" />
+
+          <div className="mt-3 min-h-[3.25rem]" aria-live="polite">
+            {suggestions.length > 0 ? (
+              <>
+                <p className="eyebrow mb-2 text-white/40">Suggested next · Ctrl+Space accepts the first</p>
+                <div className="flex flex-wrap gap-2">
+                  {suggestions.map((s) => (
+                    <button key={s.id} onClick={() => accept(s)}
+                      className="rounded-xl border border-line bg-white/5 px-3 py-1.5 text-left text-xs text-white/75 transition hover:border-ember hover:text-white">
+                      {s.text.replace("\n", " ")}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="text-xs text-white/35">Draft complete. Read it once more before sending.</p>
+            )}
+          </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <button disabled={busy} onClick={() => save(true)} className="rounded-full bg-white px-6 py-3 font-medium text-black transition enabled:hover:scale-[1.02] disabled:opacity-50">
-              Queue test send to myself
+              Send test to myself
             </button>
             <button disabled={busy} onClick={() => save(false)} className="rounded-full border border-line px-6 py-3 transition enabled:hover:bg-white/10 disabled:opacity-50">
               Save draft
@@ -121,7 +167,13 @@ export default function EmailEditor({ person, reasons, sender, saved }: { person
           </div>
           <p className="mt-3 text-xs text-white/35">Test sends go to {sender.email} only. Real sending to founders is switched off.</p>
           {state.kind === "saved" && <p role="status" className="mt-3 flex items-center gap-2 text-sm text-emerald-300"><CheckCircle2 className="size-4" /> Draft saved</p>}
-          {state.kind === "queued" && <p role="status" className="mt-3 flex items-center gap-2 text-sm text-emerald-300"><CheckCircle2 className="size-4" /> Queued: see it in Outreach</p>}
+          {state.kind === "sent" && (
+            <p role="status" className="mt-3 flex flex-wrap items-center gap-2 text-sm text-emerald-300">
+              <CheckCircle2 className="size-4" /> {state.msg}
+              {state.link && <a href={state.link} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Open preview</a>}
+            </p>
+          )}
+          {state.kind === "queued" && <p role="status" className="mt-3 flex items-center gap-2 text-sm text-amber-200"><CheckCircle2 className="size-4" /> Queued for retry. See Outreach.</p>}
           {state.kind === "error" && <p role="alert" className="mt-3 text-sm text-red-300">{state.msg}</p>}
         </section>
 
@@ -137,8 +189,8 @@ export default function EmailEditor({ person, reasons, sender, saved }: { person
             </div>
           </div>
           <div className="glass rounded-3xl p-6">
-            <h2 className="eyebrow mb-3 flex items-center gap-2 text-glow"><Sparkles className="size-4" /> Polish with local AI</h2>
-            <p className="text-sm text-white/50">An open model in your browser will smooth the wording without adding facts. Coming next; templates work today.</p>
+            <h2 className="eyebrow mb-3 flex items-center gap-2 text-glow"><Sparkles className="size-4" /> Autocomplete</h2>
+            <p className="text-sm text-white/50">Suggestions come from a hand-written phrase bank and are filled only with the facts on this page. It runs in your browser with no model and no network.</p>
           </div>
         </aside>
       </div>
