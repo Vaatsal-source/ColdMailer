@@ -1,13 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/lib/auth/client";
 import Logo from "@/components/Logo";
 
 export default function SignInPage() {
-  const router = useRouter();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -31,10 +29,14 @@ export default function SignInPage() {
         ? await authClient.signIn.email({ email, password })
         : await authClient.signUp.email({ email, password, name: email.split("@")[0] });
 
-    setBusy(false);
-    if (error) return setError(error.message ?? "Something went wrong");
-    router.push("/app");
-    router.refresh();
+    if (error) {
+      setBusy(false);
+      return setError(error.message ?? "Something went wrong");
+    }
+    // A full page load, not a client-side navigation: the session cookie has just changed, and
+    // this does not depend on Next's background prefetching, which can stall on a flaky network.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- intentional full reload (see above)
+    window.location.href = "/app";
   }
 
   return (
